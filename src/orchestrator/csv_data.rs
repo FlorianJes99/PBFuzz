@@ -60,7 +60,8 @@ impl CsvRecordsSingleIteration {
 
 pub struct SolverRecord {
     pub solver_name: String,
-    pub solver_status: &'static str,
+    pub solver_status: Option<&'static str>,
+    pub failure_type: Option<&'static str>,
     pub found_optimum: Option<i32>,
     pub model_verified: Option<bool>,
     pub proof_verified: Option<bool>,
@@ -77,6 +78,7 @@ impl SolverRecord {
             iteration,
             solver_name: self.solver_name.clone(),
             solver_status: self.solver_status,
+            failure_type: self.failure_type,
             found_optimum: self.found_optimum,
             model_verified: self.model_verified,
             proof_verified: self.proof_verified,
@@ -90,13 +92,14 @@ impl SolverRecord {
 
     pub fn create_not_parseable_run(
         solver_name: String,
-        solver_status: &'static str,
+        failure_type: &'static str,
         term_signal: Option<i32>,
         problem_solving_duration_ms: Option<f32>,
     ) -> Self {
         Self {
             solver_name,
-            solver_status,
+            solver_status: None,
+            failure_type: Some(failure_type),
             term_signal,
             problem_solving_duration_ms,
             found_optimum: None,
@@ -171,7 +174,8 @@ pub struct IterationWorkRecord {
 pub struct IterationSolverRecord {
     iteration: u32,
     solver_name: String,
-    solver_status: &'static str,
+    solver_status: Option<&'static str>,
+    failure_type: Option<&'static str>,
     found_optimum: Option<i32>,
     model_verified: Option<bool>,
     proof_verified: Option<bool>,

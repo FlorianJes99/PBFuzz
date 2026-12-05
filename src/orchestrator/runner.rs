@@ -5,8 +5,8 @@ use crate::fuzzer::pb_settings::{GenerationMethod, PbConfigFile, PbSetting};
 use crate::orchestrator::csv_data::{
     CsvRecordsSingleIteration, OrchestratorCsvWriters, WorkRecord,
 };
-use crate::orchestrator::dashboard::{Dashboard, IterationInfo};
-use crate::orchestrator::evaluation::common::{BugReason, StatusFlat, verify_solution};
+use crate::orchestrator::dashboard::{Dashboard, IterationInfo, WorkerState};
+use crate::orchestrator::evaluation::common::{FailureReason, StatusFlat, verify_solution};
 use crate::orchestrator::evaluation::comparison::compare_status;
 use crate::orchestrator::evaluation::proof_checking::check_proof;
 use crate::orchestrator::issue_report::case_writer::{Artifact, CaseWriter, IssueReport};
@@ -152,13 +152,12 @@ pub fn run_orchestrator(
         save_all_files: args.save_all_files,
         option_fuzzing_perc,
     };
-    let solver_names: Vec<_> = solvers.iter().map(|s| s.solver.get_name()).collect();
     Orchestrator {
         fuzzer_output_dir: run_root,
         args,
         config,
         orchestrator_start: Instant::now(),
-        dashboard: Dashboard::new(mp, meta_data, &solver_names),
+        dashboard: Dashboard::new(mp, meta_data),
         solvers,
         thread_count,
         case_writer,
@@ -280,7 +279,12 @@ impl Orchestrator {
             // immediately drop the initial sender reference, only the clones inside the worker threads are kept alive
             drop(sender);
             let (mut random_count, mut from_solution_count) = (0, 0);
-            let mut stats = RunStatistics::new();
+            let solver_names = self
+                .solvers
+                .iter()
+                .map(|s| s.solver.get_name().to_string())
+                .collect();
+            let mut stats = RunStatistics::new(solver_names);
             let mut processed_results = 0u32;
             loop {
                 if ctrlc_twice.load(Ordering::Relaxed) {
@@ -329,11 +333,11 @@ impl Orchestrator {
                 };
                 let workers_active = handles.iter().filter(|h| !h.is_finished()).count();
                 let user_interrupted = cancelled.load(Ordering::Relaxed);
+                let state = WorkerState::new(workers_active as u8, user_interrupted);
                 self.dashboard.update(
                     &self.orchestrator_start.elapsed(),
                     &iteration_info,
-                    workers_active as u8,
-                    user_interrupted,
+                    &state,
                     solver_stats,
                 );
             }
@@ -402,16 +406,17 @@ impl Orchestrator {
             WorkPayload::Verdict(solver_verdict) => {
                 let mut large_solving_difference = false;
                 let rs = solver_verdict.records.get_records();
-                let min = rs
+                let (min, max) = rs
                     .iter()
                     .filter_map(|r| r.problem_solving_duration_ms)
-                    .fold(f32::INFINITY, f32::min);
-                let max = rs
-                    .iter()
-                    .filter_map(|r| r.problem_solving_duration_ms)
-                    .fold(f32::NEG_INFINITY, f32::max);
+                    .fold(
+                        (f32::INFINITY, f32::NEG_INFINITY),
+                        |(current_min, current_max), x| {
+                            (f32::min(current_min, x), f32::max(current_max, x))
+                        },
+                    );
                 if max * 0.01 > min {
-                    warn!(
+                    info!(
                         "Large solving time discrepancy!: fastest {}ms, slowest {}ms",
                         min, max
                     );
@@ -498,13 +503,13 @@ impl Orchestrator {
                         _ if exit_with_error_code => FailureKind::Crash,
                         WorkErrorKind::Solver(_) => FailureKind::Other,
                         WorkErrorKind::Parser(_) => FailureKind::Other,
-                        WorkErrorKind::Bug(bug_reason) => match bug_reason {
-                            BugReason::DifferentObjectives { .. } => FailureKind::WrongOptimum,
-                            BugReason::WrongUnsat { .. } => FailureKind::WrongUnsat,
-                            BugReason::UnknownWhileDecidable { .. } => FailureKind::Unknown,
-                            BugReason::SatButExpectedOptimum { .. } => FailureKind::WrongSat,
-                            BugReason::ProofCheckerFailed(_) => FailureKind::InvalidProof,
-                            BugReason::InvalidModel(_) => FailureKind::InvalidModel,
+                        WorkErrorKind::Failure(bug_reason) => match bug_reason {
+                            FailureReason::DifferentObjectives { .. } => FailureKind::WrongOptimum,
+                            FailureReason::WrongUnsat { .. } => FailureKind::WrongUnsat,
+                            FailureReason::UnknownWhileDecidable { .. } => FailureKind::Unknown,
+                            FailureReason::SatButExpectedOptimum { .. } => FailureKind::WrongSat,
+                            FailureReason::ProofCheckerFailed(_) => FailureKind::InvalidProof,
+                            FailureReason::InvalidModel(_) => FailureKind::InvalidModel,
                         },
                     };
                     solver_states.push((
@@ -636,10 +641,12 @@ fn work_iteration(
                     solver_run: None,
                     kind: e.into(),
                 };
+                let failure_type = work_error.kind.classify_error();
+                error!("Failure: {failure_type}");
                 errors.push((s.get_name().to_string(), work_error));
                 let comparison_record = SolverRecord::create_not_parseable_run(
                     s.get_name().to_string(),
-                    "run_error",
+                    failure_type,
                     None,
                     None,
                 );
@@ -665,10 +672,11 @@ fn work_iteration(
                     solver_run: Some(run_record),
                     kind: e.into(),
                 };
+                let failure_type = work_error.kind.classify_error();
                 errors.push((s.get_name().to_string(), work_error));
                 let comparison_record = SolverRecord::create_not_parseable_run(
                     s.get_name().to_string(),
-                    "parse_error",
+                    failure_type,
                     execution_record.signal,
                     Some(time_bin.as_secs_f32() * 1000.0),
                 );
@@ -698,6 +706,8 @@ fn work_iteration(
             &output_file,
             &proof_file,
         );
+
+        let failure_type = error_kind.as_ref().map(|e| e.classify_failure());
         if let Some(e) = error_kind {
             let run_record = SolverRunRecord {
                 execution: execution_record.clone(),
@@ -714,7 +724,8 @@ fn work_iteration(
         let comparison_record = SolverRecord {
             solver_name,
             solver_conflicts: conflicts,
-            solver_status: claimed_status,
+            solver_status: Some(claimed_status),
+            failure_type,
             found_optimum: minimum,
             model_verified,
             proof_verified,
@@ -787,7 +798,7 @@ struct ValidationResult {
     verification_time: Option<Duration>,
     model_verified: Option<bool>,
     proof_verified: Option<bool>,
-    error_kind: Option<BugReason>,
+    error_kind: Option<FailureReason>,
 }
 
 impl ValidationResult {
@@ -1087,8 +1098,8 @@ enum WorkErrorKind {
     Solver(#[from] SolverExecutionFailed),
     #[error("Parser failed: {0}")]
     Parser(#[from] OutputParsingError),
-    #[error("Bug found: {0}")]
-    Bug(#[from] BugReason),
+    #[error("Failure found: {0}")]
+    Failure(#[from] FailureReason),
 }
 
 impl WorkErrorKind {
@@ -1096,7 +1107,7 @@ impl WorkErrorKind {
         match self {
             WorkErrorKind::Solver(_) => "solver_failed",
             WorkErrorKind::Parser(_) => "parser_failed",
-            WorkErrorKind::Bug(bug_reason) => bug_reason.classify_bug(),
+            WorkErrorKind::Failure(bug_reason) => bug_reason.classify_failure(),
         }
     }
 }

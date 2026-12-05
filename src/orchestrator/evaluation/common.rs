@@ -80,7 +80,7 @@ impl StatusFlat {
 }
 
 #[derive(Debug, Error)]
-pub enum BugReason {
+pub enum FailureReason {
     #[error(
         "Different objectives: Claimed {}, but better objective found was: {} ",
         claimed,
@@ -108,15 +108,16 @@ pub enum BugReason {
     InvalidModel(#[from] ValidationError),
 }
 
-impl BugReason {
-    pub fn classify_bug(&self) -> &'static str {
+impl FailureReason {
+    pub fn classify_failure(&self) -> &'static str {
         match self {
-            BugReason::DifferentObjectives { .. } => "different_objectives",
-            BugReason::WrongUnsat { .. }
-            | BugReason::UnknownWhileDecidable { .. }
-            | BugReason::SatButExpectedOptimum { .. } => "different_status",
-            BugReason::ProofCheckerFailed(e) => e.short_str(),
-            BugReason::InvalidModel(e) => e.short_str(),
+            FailureReason::DifferentObjectives { .. } => "different_objectives",
+            FailureReason::UnknownWhileDecidable { .. } => "unknown",
+            FailureReason::WrongUnsat { .. } | FailureReason::SatButExpectedOptimum { .. } => {
+                "different_status"
+            }
+            FailureReason::ProofCheckerFailed(e) => e.short_str(),
+            FailureReason::InvalidModel(e) => e.short_str(),
         }
     }
 }

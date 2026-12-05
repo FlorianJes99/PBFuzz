@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use log::{error, warn};
+use log::{error, info};
 use serde::Serialize;
 use thiserror::Error;
 
@@ -122,7 +122,7 @@ impl SolverData {
                 (SolverState::Terminated, stdout, stderr, signal)
             }
             Err(e) => {
-                warn!("Terminating solver {}... - {}", self.get_name(), e);
+                info!("Terminating solver {}... - {}", self.get_name(), e);
                 child.kill()?;
                 let _ = child.wait(); // reap
                 (SolverState::Timeout, vec![], vec![], None)
@@ -262,7 +262,7 @@ pub enum SolverState {
     Timeout,
 }
 
-fn add_profiling_to_command(command: &mut Command, prof_file_name: &impl Display) {
+fn _add_profiling_to_command(command: &mut Command, prof_file_name: &impl Display) {
     if PathBuf::from("profiles/").exists().not() {
         panic!("Folder `Profiles` needs to exist!")
     }
