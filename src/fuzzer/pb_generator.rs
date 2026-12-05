@@ -107,8 +107,8 @@ impl PBGenerator {
                             obj.get_literals()
                                 .iter()
                                 .filter(|l| solution.contains(&l.literal_id))
-                                .map(|l| l.coeff)
-                                .sum::<i32>()
+                                .map(|l| l.coeff as i128)
+                                .sum::<i128>()
                                 .into()
                         });
                         Ok(PBGrammar::new(
@@ -182,17 +182,22 @@ impl PBGenerator {
     }
 
     fn generate_min_function(&mut self, possible_vars: &[LiteralIdent]) -> Objective {
-        let literals_min_objective = self
+        let os = self
             .settings
             .get_generator_settings()
-            .get_literals_min_objective();
+            .get_objective_settings();
         let literals = possible_vars
             .sample(
                 &mut self.literal_sampler.rand,
-                literals_min_objective as usize,
+                os.amount_lits_min_term as usize,
             )
             .sorted()
-            .map(|id| id.to_literal(self.literal_sampler.sample_without_zero_from_range(-3, 3)))
+            .map(|id| {
+                id.to_literal(self.literal_sampler.sample_without_zero_from_range(
+                    os.coeff_bounds.get_lower(),
+                    os.coeff_bounds.get_upper(),
+                ))
+            })
             .collect();
         Objective::new(literals)
     }

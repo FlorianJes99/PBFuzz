@@ -23,8 +23,8 @@ impl From<GenericConfig> for GenericSettings {
     fn from(value: GenericConfig) -> Self {
         Self {
             amount_lits: value.amount_lits,
-            coeff_range: CoeffRange::new(value.coeff_lower, value.coeff_upper),
-            degree_ratio: DegreeRatio::new(value.degree_lower, value.degree_upper),
+            coeff_range: value.coeff_bounds.into(),
+            degree_ratio: value.degree_bounds.into(),
         }
     }
 }
@@ -39,7 +39,7 @@ impl From<GenericConfig> for GenericFromSolutionSettings {
     fn from(value: GenericConfig) -> Self {
         Self {
             amount_lits: value.amount_lits,
-            coeff_range: CoeffRange::new(value.coeff_lower, value.coeff_upper),
+            coeff_range: value.coeff_bounds.into(),
         }
     }
 }

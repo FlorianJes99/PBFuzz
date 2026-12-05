@@ -19,8 +19,8 @@ pub struct ThreeLiteralSettings {
 impl From<ThreeLiteralConfig> for ThreeLiteralSettings {
     fn from(value: ThreeLiteralConfig) -> Self {
         Self {
-            coeff_range: CoeffRange::new(value.coeff_lower, value.coeff_upper),
-            degree_ratio: DegreeRatio::new(value.degree_lower, value.degree_upper),
+            coeff_range: value.coeff_bounds.into(),
+            degree_ratio: value.degree_bounds.into(),
         }
     }
 }

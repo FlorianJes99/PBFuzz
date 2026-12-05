@@ -692,7 +692,7 @@ fn work_iteration(
         let minimum = r
             .parsed_status
             .get_min_objective()
-            .map(|min| *min.get_value());
+            .map(|min| min.get_value());
         let ValidationResult {
             claimed_status,
             verification_time,

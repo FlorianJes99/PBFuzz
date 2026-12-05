@@ -6,14 +6,17 @@ grammar_kind = "PBO"
 
 # Options are: "FromSolution" and "Random" or nothing at all
 # If no generation_method is provided, the chosen config is sampled 50:50
-# generation_method = "FromSolution"
+# generation_method = "Random"
 
 [random]
  # Maximum number of distinct variables used in the grammar
 max_vars = 80
 
+[random.objective_settings]
 # How many literals are sampled for the optimization (minimization) term
 amount_lits_min_term = 15
+coeff_lower = -2_147_483_648
+coeff_upper = 2_147_483_647
 
 # --- Cancel Condition ---
 #   "CountUnsat"       — stop after a total number of unsatisfying assignments
@@ -57,8 +60,11 @@ amount_pairs = 4
 [from_solution]
 max_vars = 80
 
+[from_solution.objective_settings]
 # How many literals are sampled for the optimization (minimization) term
 amount_lits_min_term = 30
+coeff_lower = -2_147_483_648
+coeff_upper = 2_147_483_647
 
 [from_solution.cancel_condition]
 CountConstraints = { max_constraints = 100 }

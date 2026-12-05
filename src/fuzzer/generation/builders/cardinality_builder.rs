@@ -19,7 +19,7 @@ impl From<CardinalityConfig> for CardinalitySettings {
     fn from(value: CardinalityConfig) -> Self {
         Self {
             amount_lits: value.amount_lits,
-            degree_ratio: DegreeRatio::new(value.degree_lower, value.degree_upper),
+            degree_ratio: value.degree_bounds.into(),
         }
     }
 }

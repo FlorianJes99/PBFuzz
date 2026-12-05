@@ -221,8 +221,8 @@ impl PBGrammar {
                     .get_literals()
                     .iter()
                     .filter(|a| true_vars.contains(&a.literal_id))
-                    .map(|a| a.coeff)
-                    .sum::<i32>()
+                    .map(|a| a.coeff as i128)
+                    .sum::<i128>()
                     .into();
                 if eval_min == objective {
                     Ok(())

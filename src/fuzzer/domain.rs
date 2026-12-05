@@ -18,11 +18,11 @@ pub struct LiteralIdent(u32);
 
 /// Wrapper type for the Minimum Objective in PBO
 #[derive(Debug, PartialOrd, Ord, PartialEq, Eq, Clone, Copy)]
-pub struct MinObjectiveValue(i32);
+pub struct MinObjectiveValue(i128);
 
 impl MinObjectiveValue {
-    pub fn get_value(&self) -> &i32 {
-        &self.0
+    pub fn get_value(&self) -> i128 {
+        self.0
     }
 }
 
@@ -59,8 +59,8 @@ impl Deref for SolutionModel {
     }
 }
 
-impl From<i32> for MinObjectiveValue {
-    fn from(value: i32) -> Self {
+impl From<i128> for MinObjectiveValue {
+    fn from(value: i128) -> Self {
         MinObjectiveValue(value)
     }
 }

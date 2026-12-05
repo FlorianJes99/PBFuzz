@@ -6,6 +6,7 @@ use std::fmt::Display;
 
 use serde::Deserialize;
 use serde::Serialize;
+use thiserror::Error;
 
 use crate::fuzzer::grammar::PBKind;
 
@@ -17,12 +18,157 @@ pub struct PbConfigFile {
     pub from_solution: GeneratorSettings<FromSolutionBuildersConfig>,
 }
 
+#[derive(Debug, Deserialize, Serialize, Copy, Clone)]
+struct RawCoeffBounds {
+    coeff_lower: i32,
+    coeff_upper: i32,
+}
+
+#[derive(Deserialize, Serialize, Copy, Clone)]
+#[serde(try_from = "RawCoeffBounds")]
+pub struct CoeffBounds {
+    coeff_lower: i32,
+    coeff_upper: i32,
+}
+
+impl CoeffBounds {
+    pub fn get_lower(&self) -> i32 {
+        self.coeff_lower
+    }
+
+    pub fn get_upper(&self) -> i32 {
+        self.coeff_upper
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize, Copy, Clone)]
+struct RawDegreeBounds {
+    degree_lower: f64,
+    degree_upper: f64,
+}
+
+#[derive(Debug, Deserialize, Serialize, Copy, Clone)]
+#[serde(try_from = "RawDegreeBounds")]
+pub struct DegreeBounds {
+    degree_lower: f64,
+    degree_upper: f64,
+}
+
+impl DegreeBounds {
+    pub fn get_lower(&self) -> f64 {
+        self.degree_lower
+    }
+
+    pub fn get_upper(&self) -> f64 {
+        self.degree_upper
+    }
+}
+
+impl Display for DegreeBounds {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            degree_lower,
+            degree_upper,
+        } = self;
+        write!(
+            f,
+            "{:<OFFSET$}: {degree_lower}..={degree_upper}",
+            "Degree range"
+        )
+    }
+}
+
+#[derive(Debug, Error)]
+enum InvalidDegreeRange {
+    #[error("Float value must be betwenn 0 and 1, but was: {0}")]
+    InvalidFloat(f64),
+    #[error("Invalid degree range: {} <= {}", .0.degree_upper, .0.degree_lower)]
+    InvalidRange(RawDegreeBounds),
+}
+
+impl TryFrom<RawDegreeBounds> for DegreeBounds {
+    type Error = InvalidDegreeRange;
+
+    fn try_from(value: RawDegreeBounds) -> Result<Self, Self::Error> {
+        let valid_range = 0.0..=1.0;
+        let (lower, upper) = (value.degree_lower, value.degree_upper);
+        if !valid_range.contains(&lower) {
+            return Err(InvalidDegreeRange::InvalidFloat(lower));
+        }
+        if !valid_range.contains(&upper) {
+            return Err(InvalidDegreeRange::InvalidFloat(upper));
+        }
+        if upper <= lower {
+            return Err(InvalidDegreeRange::InvalidRange(value));
+        }
+        Ok(DegreeBounds {
+            degree_lower: lower,
+            degree_upper: upper,
+        })
+    }
+}
+
+impl Display for CoeffBounds {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            coeff_lower,
+            coeff_upper,
+        } = self;
+        write!(
+            f,
+            "{:<OFFSET$}: {coeff_lower}..={coeff_upper}",
+            "Coefficient bounds"
+        )
+    }
+}
+
+#[derive(Debug, Error)]
+#[error("Invalid coefficient range: upper {} <= lower {}", .0.coeff_lower, .0.coeff_upper)]
+struct InvalidCoeffRange(RawCoeffBounds);
+
+impl TryFrom<RawCoeffBounds> for CoeffBounds {
+    type Error = InvalidCoeffRange;
+
+    fn try_from(value: RawCoeffBounds) -> Result<Self, Self::Error> {
+        if value.coeff_upper <= value.coeff_lower {
+            Err(InvalidCoeffRange(value))
+        } else {
+            Ok(CoeffBounds {
+                coeff_lower: value.coeff_lower,
+                coeff_upper: value.coeff_upper,
+            })
+        }
+    }
+}
+
+#[derive(Deserialize, Serialize, Copy, Clone)]
+pub struct ObjectiveSettings {
+    pub amount_lits_min_term: u32,
+    #[serde(flatten)]
+    pub coeff_bounds: CoeffBounds,
+}
+
+impl Display for ObjectiveSettings {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            amount_lits_min_term,
+            coeff_bounds,
+        } = self;
+        writeln!(
+            f,
+            "{:<OFFSET$}: {amount_lits_min_term}",
+            "Length of constraint"
+        )?;
+        write!(f, "{}", coeff_bounds)
+    }
+}
+
 /// This struct holds all possible configuration parameters for the generation of a random grammar
 #[derive(Copy, Clone, Serialize, Deserialize)]
 pub struct GeneratorSettings<B: Display> {
     /// maximal amount of different variables used in the grammar
     pub max_vars: u32,
-    pub amount_lits_min_term: u32,
+    objective_settings: ObjectiveSettings,
     /// different methods to determine when to stop generation of constraints
     cancel_condition: CancelCondition,
     builders_config: B,
@@ -100,85 +246,60 @@ impl Display for FromSolutionBuildersConfig {
 
 #[derive(Deserialize, Serialize, Copy, Clone)]
 pub struct ThreeLiteralConfig {
-    pub coeff_lower: i32,
-    pub coeff_upper: i32,
-    pub degree_lower: f64,
-    pub degree_upper: f64,
+    #[serde(flatten)]
+    pub coeff_bounds: CoeffBounds,
+    #[serde(flatten)]
+    pub degree_bounds: DegreeBounds,
 }
 
 impl Display for ThreeLiteralConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let Self {
-            coeff_lower,
-            coeff_upper,
-            degree_lower,
-            degree_upper,
+            coeff_bounds,
+            degree_bounds,
         } = self;
-        writeln!(
-            f,
-            "{:<OFFSET$}: {coeff_lower}..{coeff_upper}",
-            "Coefficient range"
-        )?;
-        write!(
-            f,
-            "{:<OFFSET$}: {degree_lower}..{degree_upper}",
-            "Degree range"
-        )
+        writeln!(f, "{coeff_bounds}")?;
+        write!(f, "{degree_bounds}")
     }
 }
 
 #[derive(Deserialize, Serialize, Copy, Clone)]
 pub struct GenericConfig {
     pub amount_lits: u32,
-    pub coeff_lower: i32,
-    pub coeff_upper: i32,
-    pub degree_lower: f64,
-    pub degree_upper: f64,
+    #[serde(flatten)]
+    pub coeff_bounds: CoeffBounds,
+    #[serde(flatten)]
+    pub degree_bounds: DegreeBounds,
 }
 
 impl Display for GenericConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let Self {
             amount_lits,
-            coeff_lower,
-            coeff_upper,
-            degree_lower,
-            degree_upper,
+            coeff_bounds,
+            degree_bounds,
         } = self;
         writeln!(f, "{:<OFFSET$}: {amount_lits}", "Literals per constraint")?;
-        writeln!(
-            f,
-            "{:<OFFSET$}: {coeff_lower}..{coeff_upper}",
-            "Coefficient range"
-        )?;
-        write!(
-            f,
-            "{:<OFFSET$}: {degree_lower}..{degree_upper}",
-            "Degree range"
-        )
+        writeln!(f, "{coeff_bounds}")?;
+        write!(f, "{degree_bounds}")
     }
 }
 
 #[derive(Deserialize, Serialize, Copy, Clone)]
 pub struct CardinalityConfig {
     pub amount_lits: u32,
-    pub degree_lower: f64,
-    pub degree_upper: f64,
+    #[serde(flatten)]
+    pub degree_bounds: DegreeBounds,
 }
 
 impl Display for CardinalityConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let Self {
             amount_lits,
-            degree_lower,
-            degree_upper,
+            degree_bounds,
         } = self;
         writeln!(f, "{:<OFFSET$}: {amount_lits}", "Literals per constraint")?;
-        write!(
-            f,
-            "{:<OFFSET$}: {degree_lower}..{degree_upper}",
-            "Degree range"
-        )
+        write!(f, "{degree_bounds}")
     }
 }
 
@@ -227,15 +348,13 @@ impl PbConfigFile {
                 GenerationMethod::FromSolution
             }
         });
-        match generation_method {
-            GenerationMethod::Random => {
-                PbSetting::new(grammar_kind, GenerationMethodWithSettings::Random(random))
+        let method = match generation_method {
+            GenerationMethod::Random => GenerationMethodWithSettings::Random(random),
+            GenerationMethod::FromSolution => {
+                GenerationMethodWithSettings::FromSolution(from_solution)
             }
-            GenerationMethod::FromSolution => PbSetting::new(
-                grammar_kind,
-                GenerationMethodWithSettings::FromSolution(from_solution),
-            ),
-        }
+        };
+        PbSetting::new(grammar_kind, method)
     }
 }
 
@@ -279,13 +398,20 @@ impl GenerationMethodWithSettings {
         }
     }
 
+    pub fn get_objective_settings(&self) -> ObjectiveSettings {
+        match self {
+            GenerationMethodWithSettings::Random(gs) => gs.objective_settings,
+            GenerationMethodWithSettings::FromSolution(gs) => gs.objective_settings,
+        }
+    }
+
     pub fn get_literals_min_objective(&self) -> u32 {
         match self {
             GenerationMethodWithSettings::Random(generator_settings) => {
-                generator_settings.amount_lits_min_term
+                generator_settings.objective_settings.amount_lits_min_term
             }
             GenerationMethodWithSettings::FromSolution(generator_settings) => {
-                generator_settings.amount_lits_min_term
+                generator_settings.objective_settings.amount_lits_min_term
             }
         }
     }
@@ -388,16 +514,12 @@ impl<B: Display> Display for GeneratorSettings<B> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let GeneratorSettings {
             max_vars,
-            amount_lits_min_term,
+            objective_settings,
             cancel_condition,
             builders_config,
         } = self;
         writeln!(f, "{:<OFFSET$}: {}", "Max used vars", max_vars)?;
-        writeln!(
-            f,
-            "{:<OFFSET$}: {}",
-            "Amount literals in minimization term", amount_lits_min_term
-        )?;
+        writeln!(f, "{}", objective_settings)?;
         writeln!(f, "{}", cancel_condition)?;
         writeln!(f)?;
         write!(f, "{builders_config}")
