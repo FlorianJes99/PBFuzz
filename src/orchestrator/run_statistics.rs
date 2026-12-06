@@ -140,7 +140,6 @@ pub enum SimpleResult {
     Optimum,
     Unsat,
     Timeout,
-    Errors(u32),
     Unknown,
     Other,
 }
@@ -207,9 +206,6 @@ impl RunStatistics {
                     SimpleResult::Unknown => self.amount_unknown += 1,
                     SimpleResult::Timeout => self.timeouts += 1,
                     SimpleResult::Optimum => self.amount_sat += 1,
-                    SimpleResult::Errors(n) => {
-                        self.errors += n;
-                    }
                     SimpleResult::Other => self.amount_unknown += 1,
                 }
                 for c in conflicts {

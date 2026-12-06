@@ -30,7 +30,7 @@ pub struct IterationInfo {
 
 pub enum WorkerState {
     Running { worker_count: u8 },
-    Interruppted { worker_count: u8 },
+    Interrupted { worker_count: u8 },
     Done,
 }
 
@@ -39,7 +39,7 @@ impl WorkerState {
         if worker_count == 0 {
             Self::Done
         } else if is_interrupted {
-            Self::Interruppted { worker_count }
+            Self::Interrupted { worker_count }
         } else {
             Self::Running { worker_count }
         }
@@ -47,7 +47,7 @@ impl WorkerState {
 
     fn get_message(&self) -> String {
         match self {
-            WorkerState::Interruppted { worker_count } => format!(
+            WorkerState::Interrupted { worker_count } => format!(
                 "User interrupted! Terminating gracefully... ({worker_count} Workers still active)"
             ),
             WorkerState::Running { worker_count } => {
@@ -163,7 +163,7 @@ pub fn create_failure_table<'a>(
     }
     table.set_header(header);
     for (solver, stats) in stats_per_solver {
-        let mut row = Vec::with_capacity(9);
+        let mut row = Vec::with_capacity(COL_COUNT);
         row.push(Cell::new(solver));
         let mut cell = Cell::new(stats.timeouts).set_alignment(CellAlignment::Right);
         if stats.timeouts > 0 {

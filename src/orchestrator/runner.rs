@@ -899,18 +899,15 @@ impl IterationResult {
     }
 
     fn get_simple_result(&self) -> SimpleResult {
-        match self.errors.len() {
-            0 => match self.status.as_ref() {
-                Some(s) => match s {
-                    StatusFlat::Sat => SimpleResult::Sat,
-                    StatusFlat::Optimum => SimpleResult::Optimum,
-                    StatusFlat::Unsat => SimpleResult::Unsat,
-                    StatusFlat::TimeLimit => SimpleResult::Timeout,
-                    StatusFlat::Unknown => SimpleResult::Unknown,
-                },
-                None => SimpleResult::Other,
+        match self.status.as_ref() {
+            Some(s) => match s {
+                StatusFlat::Sat => SimpleResult::Sat,
+                StatusFlat::Optimum => SimpleResult::Optimum,
+                StatusFlat::Unsat => SimpleResult::Unsat,
+                StatusFlat::TimeLimit => SimpleResult::Timeout,
+                StatusFlat::Unknown => SimpleResult::Unknown,
             },
-            n => SimpleResult::Errors(n as u32),
+            None => SimpleResult::Other,
         }
     }
 }
