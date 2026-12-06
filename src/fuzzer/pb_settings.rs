@@ -20,23 +20,23 @@ pub struct PbConfigFile {
 
 #[derive(Debug, Deserialize, Serialize, Copy, Clone)]
 struct RawCoeffBounds {
-    coeff_lower: i32,
-    coeff_upper: i32,
+    coeff_lower: i64,
+    coeff_upper: i64,
 }
 
 #[derive(Deserialize, Serialize, Copy, Clone)]
 #[serde(try_from = "RawCoeffBounds")]
 pub struct CoeffBounds {
-    coeff_lower: i32,
-    coeff_upper: i32,
+    coeff_lower: i64,
+    coeff_upper: i64,
 }
 
 impl CoeffBounds {
-    pub fn get_lower(&self) -> i32 {
+    pub fn get_lower(&self) -> i64 {
         self.coeff_lower
     }
 
-    pub fn get_upper(&self) -> i32 {
+    pub fn get_upper(&self) -> i64 {
         self.coeff_upper
     }
 }

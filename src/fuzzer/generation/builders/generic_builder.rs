@@ -57,7 +57,7 @@ pub fn generate_generic(
     let (start_range, end_range) = compute_degree_range(&coeffs, settings.degree_ratio);
 
     let comparison = Comparison::GrEqual;
-    let degree = literal_sampler.sample_from_range_inclusive(start_range, end_range);
+    let degree = literal_sampler.sample_degree_from_range_inclusive(start_range, end_range);
     let literals = ids
         .iter()
         .zip(coeffs)
@@ -82,7 +82,7 @@ pub fn create_sat_generic(
     let (min_lit, sum_lit) = lits
         .iter()
         .filter(|l| model.contains(&l.literal_id))
-        .map(|l| i64::from(l.coeff))
+        .map(|l| l.coeff.into())
         .fold((0, 0), |acc, c| (acc.0.min(c), acc.1 + c));
     let degree = min_lit.min(sum_lit);
     let constraint = ArbitraryLengthConstraint::new(lits, comparison, degree);

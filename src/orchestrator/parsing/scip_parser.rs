@@ -18,7 +18,7 @@ pub enum ScipParsingError {
     )]
     FloatNotCloseEnough {
         parsed: f64,
-        expected: i32,
+        expected: i128,
         epsilon: f64,
     },
     #[error("Expected objective as last word in line, but got: {0}")]
@@ -89,17 +89,24 @@ fn parse_solution_value(line: &str) -> Result<Option<LiteralIdent>, OutputParsin
 /// Scip sometimes returns floats, which actually should be integers. This method will check for
 /// this type of inconsistency in Scip and will still parse the value correctly.
 fn parse_as_i128(s: &str) -> Result<i128, ScipParsingError> {
+    // Exact path: handles every i128 without precision loss
+    if let Ok(v) = s.parse::<i128>() {
+        return Ok(v);
+    }
+
+    // Fallback: SCIP printed something like "3.0", "2.99999999" or "1e+10"
     let parsed: f64 = s.parse().map_err(ScipParsingError::ParseFloat)?;
     let rounded = parsed.round();
-
-    // Only convert if it's close to an integer and non-negative
     let epsilon = 1e-5;
-    if (parsed - rounded).abs() < epsilon && rounded <= i128::MAX as f64 {
+
+    // 2^127 is exactly representable as f64, so use half-open bounds
+    const LIMIT: f64 = 170141183460469231731687303715884105728.0; // 2^127
+    if (parsed - rounded).abs() < epsilon && (-LIMIT..LIMIT).contains(&rounded) {
         Ok(rounded as i128)
     } else {
         Err(ScipParsingError::FloatNotCloseEnough {
             parsed,
-            expected: rounded as i32,
+            expected: rounded as i128,
             epsilon,
         })
     }

@@ -4,14 +4,22 @@ use crate::fuzzer::generation::generator_settings::DegreeRatio;
 ///
 /// Given n coeffs and a fractional lower and upper bound, determine the minimum
 /// and maximum value of a range
-pub(super) fn compute_degree_range(coeffs: &[i32], degree_ratio: DegreeRatio) -> (i64, i64) {
+pub(super) fn compute_degree_range(coeffs: &[i64], degree_ratio: DegreeRatio) -> (i128, i128) {
     assert!(!coeffs.is_empty());
-    let sum_negative: i64 = coeffs.iter().filter(|&&c| c < 0).map(|&c| c as i64).sum();
-    let sum_positive: i64 = coeffs.iter().filter(|&&c| c > 0).map(|&c| c as i64).sum();
+    let sum_negative: i128 = coeffs
+        .iter()
+        .filter(|&&c| c < 0)
+        .map(|c| i128::from(*c))
+        .sum();
+    let sum_positive: i128 = coeffs
+        .iter()
+        .filter(|&&c| c > 0)
+        .map(|c| i128::from(*c))
+        .sum();
     let distance = (sum_positive - sum_negative).abs() as f64;
     let (lower_bound_degree, upper_bound_degree) = degree_ratio.get_bounds();
-    let range_start = sum_negative + (lower_bound_degree * distance).floor() as i64;
-    let range_end = sum_negative + (upper_bound_degree * distance).ceil() as i64;
+    let range_start = sum_negative + (lower_bound_degree * distance).floor() as i128;
+    let range_end = sum_negative + (upper_bound_degree * distance).ceil() as i128;
 
     assert!(
         range_start <= range_end,

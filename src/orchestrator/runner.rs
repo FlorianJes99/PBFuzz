@@ -744,21 +744,22 @@ fn work_iteration(
     // compare all solvers if enabled
     if with_comparison {
         let failures = compare_status(&runs_without_timeout);
-        failures
-            .into_iter()
-            .map(|(r, b)| {
-                (
-                    r.record.name.to_string(),
-                    WorkError {
-                        solver_run: Some(SolverRunRecord {
-                            execution: r.record.clone(),
-                            parsed_status: Some(r.parsed_status.clone()),
-                        }),
-                        kind: b.into(),
-                    },
-                )
-            })
-            .for_each(|f| errors.push(f));
+        for (run, failure) in failures {
+            // if we found a failure in comparison, set failure type in csv record
+            for record in &mut comparison_records {
+                if run.record.name == record.solver_name {
+                    record.failure_type = Some(failure.classify_failure());
+                }
+            }
+            let work_error = WorkError {
+                solver_run: Some(SolverRunRecord {
+                    execution: run.record.clone(),
+                    parsed_status: Some(run.parsed_status.clone()),
+                }),
+                kind: failure.into(),
+            };
+            errors.push((run.record.name.clone(), work_error));
+        }
     };
     let status = runs_without_timeout
         .first()

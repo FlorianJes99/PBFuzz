@@ -14,7 +14,7 @@ use crate::fuzzer::domain::Literal;
 pub struct ArbitraryLengthConstraint {
     literals: Vec<Literal>,
     comparison: Comparison,
-    degree: i64,
+    degree: i128,
 }
 
 impl Constraint for ArbitraryLengthConstraint {
@@ -26,7 +26,7 @@ impl Constraint for ArbitraryLengthConstraint {
         &self.comparison
     }
 
-    fn degree(&self) -> i64 {
+    fn degree(&self) -> i128 {
         self.degree
     }
 
@@ -40,7 +40,7 @@ impl ArbitraryLengthConstraint {
     ///
     /// Arbitrary length is relevant for the amount of literals a single constraint holds.
     /// Degree needs to be inside the min/max bounds of literals assignment.
-    pub fn new(literals: Vec<Literal>, comparison: Comparison, degree: i64) -> Self {
+    pub fn new(literals: Vec<Literal>, comparison: Comparison, degree: i128) -> Self {
         assert!(
             !literals.is_empty(),
             "Constraint needs at least one literal to be valid"

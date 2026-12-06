@@ -75,7 +75,7 @@ impl LiteralIdent {
     }
 
     /// Consumes the id and creates a new literal
-    pub fn to_literal(self, coeff: i32) -> Literal {
+    pub fn to_literal(self, coeff: i64) -> Literal {
         Literal {
             literal_id: self,
             coeff,
@@ -140,11 +140,11 @@ impl Display for LiteralIdent {
 #[derive(Debug, PartialEq, Eq, Hash, Clone)]
 pub struct Literal {
     pub literal_id: LiteralIdent,
-    pub coeff: i32,
+    pub coeff: i64,
 }
 
 impl Literal {
-    pub fn new(var_id: u32, coeff: i32) -> Self {
+    pub fn new(var_id: u32, coeff: i64) -> Self {
         Self {
             literal_id: LiteralIdent::new(var_id),
             coeff,

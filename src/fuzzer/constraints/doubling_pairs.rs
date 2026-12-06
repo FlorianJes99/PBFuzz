@@ -8,11 +8,11 @@ use crate::fuzzer::{
 pub struct DoublingPairs {
     literals: Vec<Literal>,
     comparison: Comparison,
-    degree: i64,
+    degree: i128,
 }
 
 impl DoublingPairs {
-    pub fn new(literals: Vec<Literal>, comparison: Comparison, degree: i64) -> Self {
+    pub fn new(literals: Vec<Literal>, comparison: Comparison, degree: i128) -> Self {
         Self {
             literals,
             comparison,
@@ -30,7 +30,7 @@ impl Constraint for DoublingPairs {
         &self.comparison
     }
 
-    fn degree(&self) -> i64 {
+    fn degree(&self) -> i128 {
         self.degree
     }
 

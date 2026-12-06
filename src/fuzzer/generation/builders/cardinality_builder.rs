@@ -34,7 +34,7 @@ pub fn generate_cardinality(
         .map(|_| literal_sampler.sample_cardinality_value())
         .collect();
     let (start_range, end_range) = compute_degree_range(&coeffs, settings.degree_ratio);
-    let degree = literal_sampler.sample_from_range_inclusive(start_range, end_range);
+    let degree = literal_sampler.sample_degree_from_range_inclusive(start_range, end_range);
     let literals = ids
         .iter()
         .zip(coeffs)

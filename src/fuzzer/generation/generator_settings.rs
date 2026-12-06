@@ -3,9 +3,9 @@ use crate::fuzzer::pb_settings::{CoeffBounds, DegreeBounds};
 #[derive(Debug, Clone, Copy)]
 pub struct CoeffRange {
     /// Minimal value a coefficient can have
-    lower: i32,
+    lower: i64,
     /// Maximum value a coefficient can have
-    upper: i32,
+    upper: i64,
 }
 
 impl From<CoeffBounds> for CoeffRange {
@@ -15,11 +15,11 @@ impl From<CoeffBounds> for CoeffRange {
 }
 
 impl CoeffRange {
-    fn new(lower: i32, upper: i32) -> Self {
+    fn new(lower: i64, upper: i64) -> Self {
         Self { lower, upper }
     }
 
-    pub fn get_bounds(&self) -> (i32, i32) {
+    pub fn get_bounds(&self) -> (i64, i64) {
         (self.lower, self.upper)
     }
 }
@@ -39,7 +39,7 @@ pub struct DegreeRatio {
 }
 
 impl DegreeRatio {
-    fn new(lower: f64, upper: f64) -> Self {
+    pub fn new(lower: f64, upper: f64) -> Self {
         Self { lower, upper }
     }
 

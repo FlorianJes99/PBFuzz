@@ -38,6 +38,6 @@ pub fn generate_three_literal(
     Ok(ThreeLiteralConstraint::new(
         literals,
         comparison,
-        literal_sampler.sample_from_range_inclusive(start_range, end_range),
+        literal_sampler.sample_degree_from_range_inclusive(start_range, end_range),
     ))
 }

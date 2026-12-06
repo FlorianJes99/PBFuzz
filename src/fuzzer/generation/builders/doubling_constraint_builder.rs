@@ -40,13 +40,13 @@ pub fn generate_doubling_pairs_constraint(
             chunk
                 .iter()
                 .map(move |id| -> Result<Literal, ConstraintGenerationError> {
-                    Ok(id.to_literal(2_i32.pow(exponent.try_into()?)))
+                    Ok(id.to_literal(2_i64.pow(exponent.try_into()?)))
                 })
         })
         .collect::<Result<_, _>>()?;
     // n pairs use exponents 0..=n-1, so highest coefficient is 2^(n-1)
     // therefore RHS needs to be 2^(n-1 + 1) = 2^n
-    let degree = 2_i64.pow(n);
+    let degree = 2_i128.pow(n);
     Ok(DoublingPairs::new(literals, Comparison::GrEqual, degree))
 }
 
@@ -93,12 +93,12 @@ pub fn create_sat_doubling_pairs_constraint(
                 false_vars.pop().expect("bug in variable sampling"),
             ]
         };
-        literals.push(i1.to_literal(c.try_into().expect("too large constraint")));
-        literals.push(i2.to_literal(c.try_into().expect("too large constraint")));
+        literals.push(i1.to_literal(c));
+        literals.push(i2.to_literal(c));
     }
     // n pairs use exponents 0..=n-1, so highest coefficient is 2^(n-1)
     // therefore RHS needs to be 2^(n-1 + 1) = 2^n
-    let degree = 2_i64.pow(settings.amount_pairs);
+    let degree = 2_i128.pow(settings.amount_pairs);
     Ok(DoublingPairs::new(literals, Comparison::GrEqual, degree))
 }
 
@@ -123,7 +123,7 @@ mod tests {
         );
         let literal_size = amount_pairs * 2;
         assert_eq!(constraint.literals().len(), literal_size as usize);
-        assert_eq!(constraint.degree(), 2_i64.pow(literal_size / 2));
+        assert_eq!(constraint.degree(), 2_i128.pow(literal_size / 2));
         constraint
             .literals()
             .chunks(2)
@@ -134,7 +134,7 @@ mod tests {
                 };
 
                 let (c1, c2) = (l1.coeff, l2.coeff);
-                let expected = 2_i32.pow(i as u32);
+                let expected = 2_i64.pow(i as u32);
                 assert_eq!(c1, expected, "Expected {expected}, but {c1}");
                 assert_eq!(
                     c1, c2,

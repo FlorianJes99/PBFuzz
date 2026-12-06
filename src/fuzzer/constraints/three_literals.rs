@@ -13,7 +13,7 @@ use crate::fuzzer::{
 pub struct ThreeLiteralConstraint {
     literals: [Literal; 3],
     comparison: Comparison,
-    degree: i64,
+    degree: i128,
     /// lazy init this when first needed, can be expensive to compute
     amount_unsat: OnceCell<u128>,
 }
@@ -27,7 +27,7 @@ impl Constraint for ThreeLiteralConstraint {
         &self.comparison
     }
 
-    fn degree(&self) -> i64 {
+    fn degree(&self) -> i128 {
         self.degree
     }
 
@@ -66,7 +66,7 @@ impl TryFrom<ArbitraryLengthConstraint> for ThreeLiteralConstraint {
 }
 
 impl ThreeLiteralConstraint {
-    const ASSIGNMENTS: [(i32, i32, i32); 8] = [
+    const ASSIGNMENTS: [(i64, i64, i64); 8] = [
         (0, 0, 0),
         (1, 0, 0),
         (0, 1, 0),
@@ -77,7 +77,7 @@ impl ThreeLiteralConstraint {
         (1, 1, 1),
     ];
 
-    pub fn new(literals: [Literal; 3], comparison: Comparison, degree: i64) -> Self {
+    pub fn new(literals: [Literal; 3], comparison: Comparison, degree: i128) -> Self {
         Self {
             literals,
             comparison,
