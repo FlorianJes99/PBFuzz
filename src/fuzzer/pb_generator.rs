@@ -1,5 +1,6 @@
 use crate::fuzzer::generation::constraint_errors::ConstraintGenerationError;
 use crate::fuzzer::generation::from_solution_generator::FromSolutionGenerator;
+use crate::fuzzer::helpers::FuzzRng;
 use crate::fuzzer::pb_settings::GenerationMethodWithSettings;
 use crate::fuzzer::{
     app_info::MetaData,
@@ -17,7 +18,7 @@ use log::info;
 use std::time::Instant;
 use thiserror::Error;
 
-use rand::{SeedableRng, rngs::StdRng, seq::IndexedRandom};
+use rand::{SeedableRng, seq::IndexedRandom};
 
 pub struct PBGenerator {
     seed: u64,
@@ -28,7 +29,7 @@ pub struct PBGenerator {
 impl PBGenerator {
     fn new(seed: u64, settings: PbSetting) -> Self {
         let literal_sampler =
-            LiteralSampler::new(StdRng::seed_from_u64(seed), settings.get_max_vars());
+            LiteralSampler::new(FuzzRng::seed_from_u64(seed), settings.get_max_vars());
         Self {
             seed,
             literal_sampler,

@@ -1,17 +1,17 @@
 use crate::fuzzer::domain::LiteralIdent;
 use crate::fuzzer::generation::constraint_errors::ConstraintGenerationError;
+use crate::fuzzer::helpers::FuzzRng;
 use rand::RngExt;
-use rand::rngs::StdRng;
 use rand::seq::index;
 
 #[derive(Debug)]
 pub struct LiteralSampler {
-    pub rand: StdRng,
+    pub rand: FuzzRng,
     pub(super) max_vars: u32,
 }
 
 impl LiteralSampler {
-    pub fn new(rand: StdRng, max_vars: u32) -> Self {
+    pub fn new(rand: FuzzRng, max_vars: u32) -> Self {
         Self { rand, max_vars }
     }
 

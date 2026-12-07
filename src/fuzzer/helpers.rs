@@ -3,6 +3,8 @@ use std::{fmt::Display, fs::remove_file, io, path::PathBuf, time::Duration};
 use log::error;
 use serde::{Deserialize, Serialize};
 
+pub type FuzzRng = rand_chacha::ChaCha12Rng;
+
 /// const to stretch strings to a specific length
 pub const OFFSET: usize = 50;
 

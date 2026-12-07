@@ -152,13 +152,15 @@ impl ArgumentType {
 
 #[cfg(test)]
 mod tests {
-    use rand::{SeedableRng, rngs::StdRng};
+    use rand::SeedableRng;
+
+    use crate::fuzzer::helpers::FuzzRng;
 
     use super::*;
 
     #[test]
     fn test_collect_arg_into_string_not_separated() {
-        let mut rng = StdRng::seed_from_u64(42);
+        let mut rng = FuzzRng::seed_from_u64(42);
         let arg = OptionalArg {
             arg_name: "--myArg=".into(),
             arg_type: Some(ArgumentType::IntRange(1..=3)),
@@ -177,7 +179,7 @@ mod tests {
 
     #[test]
     fn test_collect_arg_into_string_separated() {
-        let mut rng = StdRng::seed_from_u64(42);
+        let mut rng = FuzzRng::seed_from_u64(42);
         let arg = OptionalArg {
             arg_name: "--myArg".into(),
             arg_type: Some(ArgumentType::FloatRange(1.0..=3.0)),

@@ -1,5 +1,6 @@
 use crate::fuzzer::app_info::MetaData;
 use crate::fuzzer::grammar::PBGrammar;
+use crate::fuzzer::helpers::FuzzRng;
 use crate::fuzzer::pb_generator::PbGenerationError;
 use crate::fuzzer::pb_settings::{GenerationMethod, PbConfigFile, PbSetting};
 use crate::orchestrator::csv_data::{
@@ -49,7 +50,7 @@ use std::{
 use indicatif::MultiProgress;
 use itertools::Itertools;
 use log::{debug, error, info, warn};
-use rand::{self, RngExt};
+use rand::{self, RngExt, SeedableRng, random};
 use serde::Serialize;
 use thiserror::Error;
 
@@ -152,16 +153,18 @@ pub fn run_orchestrator(
         save_all_files: args.save_all_files,
         option_fuzzing_perc,
     };
+    let master_seed = args.seed.unwrap_or_else(random);
     Orchestrator {
         fuzzer_output_dir: run_root,
         args,
         config,
         orchestrator_start: Instant::now(),
-        dashboard: Dashboard::new(mp, meta_data),
+        dashboard: Dashboard::new(mp, meta_data, master_seed),
         solvers,
         thread_count,
         case_writer,
         harness_config,
+        master_seed,
     }
     .run(stop_condition, meta_data)
 }
@@ -189,6 +192,7 @@ struct HarnessConfig {
 
 struct Orchestrator {
     fuzzer_output_dir: PathBuf,
+    master_seed: u64,
     args: OrchestratorArgs,
     config: PbConfigFile,
     harness_config: HarnessConfig,
@@ -202,6 +206,7 @@ struct Orchestrator {
 #[derive(Serialize)]
 struct Summary {
     meta_data: MetaData,
+    master_seed: u64,
     duration_program: Duration,
     statistics_run: RunStatistics,
 }
@@ -253,11 +258,16 @@ impl Orchestrator {
                                 if stop_condition.is_done(iteration, start) {
                                     break;
                                 }
+                                let mut fuzz_rng = self.iteration_rng(iteration.into());
+                                let generation_method =
+                                    self.sample_generation_method(&mut fuzz_rng);
+                                let sampled_params = self.sample_params(&mut fuzz_rng);
                                 let result = work_iteration(
                                     &self.fuzzer_output_dir,
-                                    self.config.generate_settings(),
+                                    self.config.generate_settings(generation_method),
                                     self.harness_config.with_comparison,
-                                    self.harness_config.option_fuzzing_perc,
+                                    sampled_params,
+                                    &mut fuzz_rng,
                                     &self.solvers,
                                     meta_data,
                                     thread_id,
@@ -354,8 +364,10 @@ impl Orchestrator {
                 error!("{e}");
             }
 
+            let master_seed = self.master_seed;
             let summary = Summary {
                 meta_data,
+                master_seed,
                 duration_program,
                 statistics_run: stats,
             };
@@ -547,24 +559,55 @@ impl Orchestrator {
             .join("settings.toml");
         File::create(file_name).and_then(|mut f| f.write_all(data.as_bytes()))
     }
+
+    fn iteration_rng(&self, iteration: u64) -> FuzzRng {
+        let mut rng = FuzzRng::seed_from_u64(self.master_seed);
+        rng.set_stream(iteration); // 2^64 independent streams per seed
+        rng
+    }
+
+    fn sample_generation_method(&self, rng: &mut FuzzRng) -> GenerationMethod {
+        self.args
+            .generation_method
+            .clone()
+            .map(Into::into)
+            .unwrap_or_else(|| {
+                if rng.random_bool(0.5) {
+                    GenerationMethod::Random
+                } else {
+                    GenerationMethod::FromSolution
+                }
+            })
+    }
+    fn sample_params(&self, rng: &mut FuzzRng) -> SampledParameters {
+        SampledParameters {
+            fuzzer_seed: rng.random(),
+            with_option_fuzzing: rng.random_bool(self.harness_config.option_fuzzing_perc),
+        }
+    }
 }
 
-fn get_seed() -> u64 {
-    rand::rng().random()
+#[derive(Copy, Clone)]
+struct SampledParameters {
+    fuzzer_seed: u64,
+    with_option_fuzzing: bool,
 }
 
 fn work_iteration(
     fuzzer_output_dir: &Path,
     settings: PbSetting,
     with_comparison: bool,
-    option_fuzzing_perc: f64,
+    sampled_parameters: SampledParameters,
+    rng: &mut FuzzRng,
     sps: &[SolverAndParser],
     program_info: MetaData,
     thread_id: u8,
 ) -> WorkResult {
     let start_worker = Instant::now();
-    let seed = get_seed();
-    let with_option_fuzzing = rand::random_bool(option_fuzzing_perc);
+    let SampledParameters {
+        fuzzer_seed: seed,
+        with_option_fuzzing,
+    } = sampled_parameters;
     if with_option_fuzzing {
         info!("Using option fuzzing in this run...")
     }
@@ -634,7 +677,7 @@ fn work_iteration(
             record,
             solver_output,
             state,
-        } = match s.run(&output_file, &proof_file, with_option_fuzzing) {
+        } = match s.run(&output_file, &proof_file, with_option_fuzzing, rng) {
             Ok(o) => o,
             Err(e) => {
                 let work_error = WorkError {

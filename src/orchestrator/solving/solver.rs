@@ -14,7 +14,10 @@ use log::{error, info};
 use serde::Serialize;
 use thiserror::Error;
 
-use crate::orchestrator::solving::solver_config::{OptionalArgs, SolverConfig};
+use crate::{
+    fuzzer::helpers::FuzzRng,
+    orchestrator::solving::solver_config::{OptionalArgs, SolverConfig},
+};
 
 enum ProofArg {
     Joined(String),
@@ -162,6 +165,7 @@ impl SolverData {
         file_path: &Path,
         proof_file: &Path,
         with_option_fuzzing: bool,
+        rng: &mut FuzzRng,
     ) -> Result<SolverRun, SolverExecutionFailed> {
         let mut command = Command::new(self.binary.as_os_str());
         for arg in &self.args {
@@ -175,7 +179,6 @@ impl SolverData {
         }
 
         if with_option_fuzzing && !self.optional_args.is_empty() {
-            let rng = &mut rand::rng();
             for arg in &self.optional_args.sample(3, rng) {
                 // TODO: what to do if arg look like this `--myarg 10`
                 // Command structure wants every space seperated input as seperarate arg

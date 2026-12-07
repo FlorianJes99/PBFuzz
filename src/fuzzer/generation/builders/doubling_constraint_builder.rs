@@ -104,9 +104,9 @@ pub fn create_sat_doubling_pairs_constraint(
 
 #[cfg(test)]
 mod tests {
-    use rand::{SeedableRng, rngs::StdRng};
+    use rand::SeedableRng;
 
-    use crate::fuzzer::constraints::constraint::Constraint;
+    use crate::fuzzer::{constraints::constraint::Constraint, helpers::FuzzRng};
 
     use super::*;
 
@@ -114,7 +114,7 @@ mod tests {
     fn test_pairs_constraint() {
         let amount_pairs = 3;
         let settings = DoublingPairsSettings { amount_pairs };
-        let mut literal_sampler = LiteralSampler::new(StdRng::seed_from_u64(42), 50);
+        let mut literal_sampler = LiteralSampler::new(FuzzRng::seed_from_u64(42), 50);
         let constraint =
             generate_doubling_pairs_constraint(settings, &mut literal_sampler).unwrap();
         assert!(

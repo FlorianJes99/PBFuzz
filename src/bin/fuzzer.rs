@@ -30,13 +30,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         commit_hash: git_hash.map(Into::into),
     };
     let config = PbConfigFile::load_from_file(&args.settings_file)?;
-    if config.generation_method.is_none() {
-        return Err(
-            "When running the fuzzer standalone, generation method must be set in config file!"
-                .into(),
-        );
-    }
-    let grammar = PBGenerator::create_grammar(args.seed, config.generate_settings(), meta_data)?;
+    let grammar = PBGenerator::create_grammar(
+        args.seed,
+        config.generate_settings(args.generation_method.into()),
+        meta_data,
+    )?;
     if args.print_statistics {
         print_block("Grammar Statistics", grammar.get_statistics());
     }

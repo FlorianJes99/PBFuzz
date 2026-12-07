@@ -59,7 +59,7 @@ impl WorkerState {
 }
 
 impl Dashboard {
-    pub fn new(mp: MultiProgress, meta_data: MetaData) -> Self {
+    pub fn new(mp: MultiProgress, meta_data: MetaData, master_seed: u64) -> Self {
         let create_pb = |templ: &str| {
             let pb = mp.add(ProgressBar::new_spinner());
             pb.set_style(ProgressStyle::with_template(templ).expect("invalid template provided"));
@@ -67,7 +67,8 @@ impl Dashboard {
         };
         let mut seps = vec![];
         let program_info_pb = create_pb("{msg:.red}");
-        program_info_pb.finish_with_message(format!("PBFuzz - {}", meta_data));
+        program_info_pb
+            .finish_with_message(format!("PBFuzz - {} | Seed: {master_seed}", meta_data));
         seps.push(program_info_pb);
         let status_pb = create_pb("{msg:.green}");
         let iterations_pb = create_pb("{msg}");

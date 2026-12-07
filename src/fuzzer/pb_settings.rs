@@ -1,3 +1,4 @@
+use crate::fuzzer::fuzzer_args::GenerationMethodCli;
 use crate::fuzzer::helpers::OFFSET;
 use std::io;
 use std::path::Path;
@@ -13,7 +14,6 @@ use crate::fuzzer::grammar::PBKind;
 #[derive(Deserialize, Serialize, Copy, Clone)]
 pub struct PbConfigFile {
     pub grammar_kind: PBKind,
-    pub generation_method: Option<GenerationMethod>,
     pub random: GeneratorSettings<RandomBuildersConfig>,
     pub from_solution: GeneratorSettings<FromSolutionBuildersConfig>,
 }
@@ -334,20 +334,12 @@ impl PbConfigFile {
         toml::from_str(&data).map_err(io::Error::other)
     }
 
-    pub fn generate_settings(self) -> PbSetting {
+    pub fn generate_settings(self, generation_method: GenerationMethod) -> PbSetting {
         let PbConfigFile {
             grammar_kind,
-            generation_method,
             random,
             from_solution,
         } = self;
-        let generation_method = generation_method.unwrap_or_else(|| {
-            if rand::random_bool(0.5) {
-                GenerationMethod::Random
-            } else {
-                GenerationMethod::FromSolution
-            }
-        });
         let method = match generation_method {
             GenerationMethod::Random => GenerationMethodWithSettings::Random(random),
             GenerationMethod::FromSolution => {
@@ -362,14 +354,10 @@ impl Display for PbConfigFile {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let PbConfigFile {
             grammar_kind,
-            generation_method,
             random,
             from_solution,
         } = self;
         writeln!(f, "{:<OFFSET$}: {}", "Mode", grammar_kind)?;
-        if let Some(method) = generation_method {
-            writeln!(f, "{:<OFFSET$}: {}", "Constraint generation method", method)?;
-        }
         writeln!(f)?;
         writeln!(f, "Settings used for random constraint generation:")?;
         writeln!(f, "{}", random)?;
@@ -489,6 +477,15 @@ impl Display for CancelCondition {
 pub enum GenerationMethod {
     Random,
     FromSolution,
+}
+
+impl From<GenerationMethodCli> for GenerationMethod {
+    fn from(value: GenerationMethodCli) -> Self {
+        match value {
+            GenerationMethodCli::Random => GenerationMethod::Random,
+            GenerationMethodCli::FromSolution => GenerationMethod::FromSolution,
+        }
+    }
 }
 
 impl Display for GenerationMethod {
