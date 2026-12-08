@@ -33,6 +33,9 @@ pub struct CoeffBounds {
 }
 
 impl CoeffBounds {
+    pub fn get_bounds(&self) -> (i64, i64) {
+        (self.coeff_lower, self.coeff_upper)
+    }
     pub fn get_lower(&self) -> i64 {
         self.coeff_lower
     }
@@ -142,11 +145,32 @@ impl TryFrom<RawCoeffBounds> for CoeffBounds {
     }
 }
 
+#[derive(Deserialize, Serialize, Copy, Clone, Default)]
+pub enum SampleDistribution {
+    #[default]
+    Uniform,
+    Normal,
+}
+
+impl Display for SampleDistribution {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}",
+            match self {
+                Self::Uniform => "Uniform",
+                Self::Normal => "Normal",
+            }
+        )
+    }
+}
+
 #[derive(Deserialize, Serialize, Copy, Clone)]
 pub struct ObjectiveSettings {
     pub amount_lits_min_term: u32,
     #[serde(flatten)]
     pub coeff_bounds: CoeffBounds,
+    pub coeff_distr: SampleDistribution,
 }
 
 impl Display for ObjectiveSettings {
@@ -154,13 +178,15 @@ impl Display for ObjectiveSettings {
         let Self {
             amount_lits_min_term,
             coeff_bounds,
+            coeff_distr,
         } = self;
         writeln!(
             f,
             "{:<OFFSET$}: {amount_lits_min_term}",
             "Length of constraint"
         )?;
-        write!(f, "{}", coeff_bounds)
+        writeln!(f, "{}", coeff_bounds)?;
+        write!(f, "{:<OFFSET$}: {coeff_distr}", "Coefficient distribution")
     }
 }
 

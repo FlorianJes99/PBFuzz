@@ -2,7 +2,7 @@ use crate::fuzzer::domain::Literal;
 use crate::fuzzer::generation::constraint_errors::ConstraintGenerationError;
 use crate::fuzzer::generation::from_solution_generator::FromSolutionGenerator;
 use crate::fuzzer::helpers::FuzzRng;
-use crate::fuzzer::pb_settings::GenerationMethodWithSettings;
+use crate::fuzzer::pb_settings::{GenerationMethodWithSettings, SampleDistribution};
 use crate::fuzzer::{
     app_info::MetaData,
     constraints::constraint::Constraint,
@@ -191,6 +191,9 @@ impl PBGenerator {
             .settings
             .get_generator_settings()
             .get_objective_settings();
+        let (start_val, end_val) = obj_settings.coeff_bounds.get_bounds();
+        let mean = (start_val as f64 + end_val as f64) / 2.0;
+        let std_dev = (end_val as f64 - start_val as f64) / 6.0;
         let mut literals = possible_vars
             .sample(
                 &mut self.literal_sampler.rand,
@@ -198,10 +201,15 @@ impl PBGenerator {
             )
             .sorted()
             .map(|id| {
-                id.to_literal(self.literal_sampler.sample_without_zero_from_range(
-                    obj_settings.coeff_bounds.get_lower(),
-                    obj_settings.coeff_bounds.get_upper(),
-                ))
+                let coeff = match obj_settings.coeff_distr {
+                    SampleDistribution::Uniform => self
+                        .literal_sampler
+                        .sample_without_zero_from_range(start_val, end_val),
+                    SampleDistribution::Normal => self
+                        .literal_sampler
+                        .sample_normal_clamped_without_zero(start_val, end_val, mean, std_dev),
+                };
+                id.to_literal(coeff)
             })
             .collect();
         if let Some(max_value_range) = self.settings.get_max_value_range() {

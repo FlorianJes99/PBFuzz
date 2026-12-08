@@ -1,8 +1,11 @@
+use std::num::TryFromIntError;
+
 use crate::fuzzer::domain::LiteralIdent;
 use crate::fuzzer::generation::constraint_errors::ConstraintGenerationError;
 use crate::fuzzer::helpers::FuzzRng;
 use rand::RngExt;
 use rand::seq::index;
+use rand_distr::{Distribution, Normal};
 
 #[derive(Debug)]
 pub struct LiteralSampler {
@@ -52,10 +55,24 @@ impl LiteralSampler {
         }
     }
 
-    pub(super) fn get_n_ids_sorted(
+    pub fn sample_normal_clamped_without_zero(
         &mut self,
-        n: u32,
-    ) -> Result<Vec<LiteralIdent>, ConstraintGenerationError> {
+        start_val: i64,
+        end_val: i64,
+        mean: f64,
+        std_dev: f64,
+    ) -> i64 {
+        let normal = Normal::new(mean, std_dev).expect("invalid normal parameters");
+        loop {
+            // `as` saturates, so huge samples are safe. Clamp to the bounds.
+            let value = (normal.sample(&mut self.rand).round() as i64).clamp(start_val, end_val);
+            if value != 0 {
+                return value;
+            }
+        }
+    }
+
+    pub fn get_n_ids_sorted(&mut self, n: u32) -> Result<Vec<LiteralIdent>, TryFromIntError> {
         self.get_n_ids(n, true)
     }
 
@@ -64,7 +81,7 @@ impl LiteralSampler {
         &mut self,
         n: u32,
         sort: bool,
-    ) -> Result<Vec<LiteralIdent>, ConstraintGenerationError> {
+    ) -> Result<Vec<LiteralIdent>, TryFromIntError> {
         let mut indices: Vec<_> =
             index::sample(&mut self.rand, self.max_vars.try_into()?, n.try_into()?)
                 .iter()
@@ -77,12 +94,9 @@ impl LiteralSampler {
 
         indices
             .into_iter()
-            .map(|x| -> Result<LiteralIdent, ConstraintGenerationError> {
+            .map(|x| -> Result<LiteralIdent, TryFromIntError> {
                 // Add +1 because we want ids from 1..=len and sample are from 0..len
-                (x + 1)
-                    .try_into()
-                    .map(LiteralIdent::new)
-                    .map_err(Into::into)
+                (x + 1).try_into().map(LiteralIdent::new)
             })
             .collect()
     }
