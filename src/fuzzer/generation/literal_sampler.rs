@@ -8,11 +8,17 @@ use rand::seq::index;
 pub struct LiteralSampler {
     pub rand: FuzzRng,
     pub(super) max_vars: u32,
+    //TODO: move this to a better location
+    pub(super) max_range_value: Option<u128>,
 }
 
 impl LiteralSampler {
-    pub fn new(rand: FuzzRng, max_vars: u32) -> Self {
-        Self { rand, max_vars }
+    pub fn new(rand: FuzzRng, max_vars: u32, max_range_value: Option<u128>) -> Self {
+        Self {
+            rand,
+            max_vars,
+            max_range_value,
+        }
     }
 
     /// samples one value from a given range

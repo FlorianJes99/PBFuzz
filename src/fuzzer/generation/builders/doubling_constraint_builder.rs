@@ -15,11 +15,19 @@ pub struct DoublingPairsSettings {
     amount_pairs: u32,
 }
 
+const MAX_PAIRS: u32 = 63;
+impl DoublingPairsSettings {
+    /// creates the setttings for doubling constraint building and caps the max amount of pairs to 63
+    fn create_capped(amount_pairs: u32) -> Self {
+        Self {
+            amount_pairs: amount_pairs.min(MAX_PAIRS),
+        }
+    }
+}
+
 impl From<DoublingPairsConfig> for DoublingPairsSettings {
     fn from(value: DoublingPairsConfig) -> Self {
-        Self {
-            amount_pairs: value.amount_pairs,
-        }
+        DoublingPairsSettings::create_capped(value.amount_pairs)
     }
 }
 
@@ -30,7 +38,11 @@ pub fn generate_doubling_pairs_constraint(
     settings: DoublingPairsSettings,
     literal_sampler: &mut LiteralSampler,
 ) -> Result<DoublingPairs, ConstraintGenerationError> {
-    let amount_lits = settings.amount_pairs * 2;
+    let amount_pairs = match literal_sampler.max_range_value {
+        Some(m) => calculate_amount_pairs(settings.amount_pairs, m)?,
+        None => settings.amount_pairs,
+    };
+    let amount_lits = amount_pairs * 2;
     let ids = literal_sampler.get_n_ids(amount_lits, false)?;
     let n: u32 = (ids.len() / 2).try_into()?;
     let literals = ids
@@ -56,18 +68,20 @@ pub fn create_sat_doubling_pairs_constraint(
     true_lits: &[LiteralIdent],
     false_lits: &[LiteralIdent],
 ) -> Result<DoublingPairs, ConstraintGenerationError> {
+    let amount_pairs = match literal_sampler.max_range_value {
+        Some(m) => calculate_amount_pairs(settings.amount_pairs, m)?,
+        None => settings.amount_pairs,
+    };
     // given those pairs: 1 1 2 2 4 4 8 8 16 16 >= 32
     // we allways want to use a minimum amount of true vars to get as close as possible to 32.
     // the least amount of vars to fulfill the constraint would be 2: 16 16
     // the most amount of vars to fulfill the constraint would be 6 : 16 8 4 2 1 1
-    let amount_true_vars = literal_sampler
-        .rand
-        .random_range(2..=settings.amount_pairs + 1);
+    let amount_true_vars = literal_sampler.rand.random_range(2..=amount_pairs + 1);
     let mut true_vars = true_lits.iter().cloned().sample(
         &mut literal_sampler.rand,
         amount_true_vars.try_into().expect("usize support"),
     );
-    let constraint_length = settings.amount_pairs * 2;
+    let constraint_length = amount_pairs * 2;
     let mut false_vars = false_lits.iter().cloned().sample(
         &mut literal_sampler.rand,
         (constraint_length - amount_true_vars)
@@ -75,7 +89,7 @@ pub fn create_sat_doubling_pairs_constraint(
             .expect("usize support"),
     );
     let mut literals = vec![];
-    for i in (0..settings.amount_pairs).rev() {
+    for i in (0..amount_pairs).rev() {
         let c = 2_i64.pow(i);
         let [i1, i2] = if true_vars.len() > 2 {
             [
@@ -98,8 +112,29 @@ pub fn create_sat_doubling_pairs_constraint(
     }
     // n pairs use exponents 0..=n-1, so highest coefficient is 2^(n-1)
     // therefore RHS needs to be 2^(n-1 + 1) = 2^n
-    let degree = 2_i128.pow(settings.amount_pairs);
+    let degree = 2_i128.pow(amount_pairs);
     Ok(DoublingPairs::new(literals, Comparison::GrEqual, degree))
+}
+
+const MAX_RANGE: u128 = 2_u128.pow(MAX_PAIRS + 1) - 2;
+/// Caps the amount of pairs, so it fits into the given max range. Can not surpass 63 pairs, because coefficients are 64-bit signed integers.
+///
+/// Range R: 0 <= 2^(n+1) - 2 <= R
+/// Therefore n = log(R + 2) - 1
+fn calculate_amount_pairs(
+    num_pairs: u32,
+    max_value_range: u128,
+) -> Result<u32, ConstraintGenerationError> {
+    assert!(num_pairs <= MAX_PAIRS);
+    if MAX_RANGE < max_value_range {
+        return Ok(num_pairs);
+    }
+    let n = (max_value_range + 2).ilog2() - 1;
+    if n == 0 {
+        Err(ConstraintGenerationError::InvalidRange(max_value_range))
+    } else {
+        Ok(n.min(num_pairs))
+    }
 }
 
 #[cfg(test)]
@@ -114,7 +149,7 @@ mod tests {
     fn test_pairs_constraint() {
         let amount_pairs = 3;
         let settings = DoublingPairsSettings { amount_pairs };
-        let mut literal_sampler = LiteralSampler::new(FuzzRng::seed_from_u64(42), 50);
+        let mut literal_sampler = LiteralSampler::new(FuzzRng::seed_from_u64(42), 50, None);
         let constraint =
             generate_doubling_pairs_constraint(settings, &mut literal_sampler).unwrap();
         assert!(
@@ -142,5 +177,23 @@ mod tests {
                     c1, c2
                 )
             });
+    }
+
+    #[test]
+    fn test_range_capping() {
+        let range = 31;
+        let n = calculate_amount_pairs(6, range).unwrap();
+        assert_eq!(4, n);
+        let range = 2;
+        let n = calculate_amount_pairs(6, range).unwrap();
+        assert_eq!(1, n);
+
+        let range = u128::MAX - 2;
+        let n = calculate_amount_pairs(6, range).unwrap();
+        assert_eq!(6, n);
+
+        let range = 1;
+        let n = calculate_amount_pairs(6, range);
+        assert!(n.is_err());
     }
 }

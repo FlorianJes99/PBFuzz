@@ -13,9 +13,10 @@ use crate::fuzzer::grammar::PBKind;
 
 #[derive(Deserialize, Serialize, Copy, Clone)]
 pub struct PbConfigFile {
-    pub grammar_kind: PBKind,
-    pub random: GeneratorSettings<RandomBuildersConfig>,
-    pub from_solution: GeneratorSettings<FromSolutionBuildersConfig>,
+    grammar_kind: PBKind,
+    max_value_range: Option<u128>,
+    random: GeneratorSettings<RandomBuildersConfig>,
+    from_solution: GeneratorSettings<FromSolutionBuildersConfig>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Copy, Clone)]
@@ -339,14 +340,19 @@ impl PbConfigFile {
             grammar_kind,
             random,
             from_solution,
+            max_value_range,
         } = self;
-        let method = match generation_method {
+        let generation_method = match generation_method {
             GenerationMethod::Random => GenerationMethodWithSettings::Random(random),
             GenerationMethod::FromSolution => {
                 GenerationMethodWithSettings::FromSolution(from_solution)
             }
         };
-        PbSetting::new(grammar_kind, method)
+        PbSetting {
+            grammar_kind,
+            max_value_range,
+            generation_method,
+        }
     }
 }
 
@@ -354,10 +360,20 @@ impl Display for PbConfigFile {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let PbConfigFile {
             grammar_kind,
+            max_value_range,
             random,
             from_solution,
         } = self;
         writeln!(f, "{:<OFFSET$}: {}", "Mode", grammar_kind)?;
+        writeln!(f)?;
+        writeln!(
+            f,
+            "{:<OFFSET$}: {}",
+            "Maximum value for coeff range",
+            max_value_range
+                .map(|v| v.to_string())
+                .unwrap_or("NO LIMIT".to_string())
+        )?;
         writeln!(f)?;
         writeln!(f, "Settings used for random constraint generation:")?;
         writeln!(f, "{}", random)?;
@@ -420,20 +436,19 @@ impl GenerationMethodWithSettings {
 pub struct PbSetting {
     /// which type of grammar we want to generate: PBS | PBO
     grammar_kind: PBKind,
+    max_value_range: Option<u128>,
     generation_method: GenerationMethodWithSettings,
 }
 
 impl PbSetting {
-    pub fn new(grammar_kind: PBKind, generation_method: GenerationMethodWithSettings) -> Self {
-        Self {
-            grammar_kind,
-            generation_method,
-        }
-    }
-
     pub fn get_max_vars(&self) -> u32 {
         self.generation_method.get_max_vars()
     }
+
+    pub fn get_max_value_range(&self) -> Option<u128> {
+        self.max_value_range
+    }
+
     pub fn get_generator_settings(&self) -> GenerationMethodWithSettings {
         self.generation_method
     }

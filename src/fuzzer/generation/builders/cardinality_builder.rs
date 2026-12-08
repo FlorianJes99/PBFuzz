@@ -28,7 +28,13 @@ pub fn generate_cardinality(
     settings: CardinalitySettings,
     literal_sampler: &mut LiteralSampler,
 ) -> Result<CardinalityConstraint, ConstraintGenerationError> {
-    let ids = literal_sampler.get_n_ids_sorted(settings.amount_lits)?;
+    let amount_lits = match literal_sampler.max_range_value {
+        Some(max_range) => u32::try_from(max_range)
+            .map(|max_range| settings.amount_lits.min(max_range))
+            .unwrap_or(settings.amount_lits),
+        None => settings.amount_lits,
+    };
+    let ids = literal_sampler.get_n_ids_sorted(amount_lits)?;
     let coeffs: Vec<_> = ids
         .iter()
         .map(|_| literal_sampler.sample_cardinality_value())

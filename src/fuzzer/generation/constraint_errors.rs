@@ -14,4 +14,6 @@ pub enum ConstraintGenerationError {
     ConvertionFromInt(#[from] TryFromIntError),
     #[error("Constraint length ({0}) is larger than amount of distinct literal ids ({1})")]
     InvalidSampling(u32, u32),
+    #[error("Invalid range specified: {0}")]
+    InvalidRange(u128),
 }

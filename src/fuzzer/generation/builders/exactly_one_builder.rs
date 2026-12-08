@@ -24,8 +24,14 @@ pub fn generate_exactly_one_constraint(
     settings: ExactlyOneSettings,
     literal_sampler: &mut LiteralSampler,
 ) -> Result<ExactlyOneConstraint, ConstraintGenerationError> {
+    let amount_lits = match literal_sampler.max_range_value {
+        Some(max_range) => u32::try_from(max_range)
+            .map(|max_range| settings.amount_lits.min(max_range))
+            .unwrap_or(settings.amount_lits),
+        None => settings.amount_lits,
+    };
     let literals: Vec<Literal> = literal_sampler
-        .get_n_ids_sorted(settings.amount_lits)?
+        .get_n_ids_sorted(amount_lits)?
         .iter()
         .map(|id| id.to_literal(1))
         .collect();
