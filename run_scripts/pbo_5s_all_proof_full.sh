@@ -1,6 +1,6 @@
 fuzzer_orchestrator \
   -t 720 \
-  --thread-count 64 \
+  --thread-count 32 \
   --output-dir /work/out \
   --log warn \
   --proofs all \

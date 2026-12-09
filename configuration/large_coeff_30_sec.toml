@@ -1,0 +1,94 @@
+# Intended use:
+
+# fuzzer_orchestrator \
+#   -t <amount minutes> \
+#   --thread-count <amount threads> \
+#   --log warn \
+#   --timeout-solver-secs 30 \
+#   --settings-file /app/configuration/large_coeff_30_s.toml \
+#   --solver-configs /app/solver_configs/exact.toml /app/solver_configs/hitpbo.toml  /app/solver_configs/roundingsat.toml /app/solver_configs/sat4j.toml /app/solver_configs/naps.toml /app/solver_configs/scip.toml
+
+
+# GeneratorSettings - configuration for all fuzzer properties
+
+# Type of grammar to generate: "PBS" (pseudo boolean solving) or "PBO" (pseudo boolean optimization)
+# Default is "PBO"
+grammar_kind = "PBO"
+
+max_value_range = 9223372036854775808
+
+[random]
+ # Maximum number of distinct variables used in the grammar
+max_vars = 80
+
+[random.objective_settings]
+# How many literals are sampled for the optimization (minimization) term
+amount_lits_min_term = 15
+coeff_lower = -2147483648
+coeff_upper = 2147483647
+coeff_distr = "Uniform"
+
+# --- Cancel Condition ---
+#   "CountUnsat"       - stop after a total number of unsatisfying assignments
+#   "CountConstraints" - stop after a fixed number of constraints
+[random.cancel_condition]
+CountConstraints = { max_constraints = 100 }
+
+[random.builders_config.three_literal]
+weight = 6
+coeff_lower = -2147483648
+coeff_upper = 2147483647
+degree_lower = 0.38
+degree_upper = 0.52
+
+[random.builders_config.cardinality]
+weight = 10
+amount_lits = 20
+degree_lower = 0.38
+degree_upper = 0.52
+
+[random.builders_config.generic]
+weight = 1
+amount_lits = 15
+coeff_lower = -2147483648
+coeff_upper = 2147483647
+degree_lower = 0.38
+degree_upper = 0.52
+
+[random.builders_config.exactly_one]
+weight = 1
+amount_lits = 4
+
+[random.builders_config.doubling_pairs]
+weight = 1
+amount_pairs = 4
+
+# ---------------------------------------------------------------------------
+# from_solution only supports generic_length and doubling_pairs at the moment
+# ---------------------------------------------------------------------------
+
+[from_solution]
+max_vars = 80
+
+[from_solution.objective_settings]
+# How many literals are sampled for the optimization (minimization) term
+amount_lits_min_term = 30
+coeff_lower = -2147483648
+coeff_upper = 2147483647
+coeff_distr = "Uniform"
+
+[from_solution.cancel_condition]
+CountConstraints = { max_constraints = 100 }
+
+[from_solution.builders_config.generic]
+weight = 1
+amount_lits = 15
+coeff_lower = -2147483648
+coeff_upper = 2147483647
+# does not matter for from solution generation
+degree_lower = 0.0
+degree_upper = 1.0
+
+[from_solution.builders_config.doubling_pairs]
+weight = 2
+amount_pairs = 10
