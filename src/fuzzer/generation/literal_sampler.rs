@@ -42,14 +42,6 @@ impl LiteralSampler {
         loop {
             let rand_sample = self.rand.random_range(start_val..=end_val);
             if rand_sample != 0 {
-                // if start_val > 0 && self.rand.random_bool(0.5) {
-                //     // if the range is only positive we want to invert some coefficients
-                //     return -rand_sample;
-                // }
-                // if end_val < 0 && self.rand.random_bool(0.5) {
-                //     // if the range is only negative we want to invert some coefficients
-                //     return -rand_sample;
-                // }
                 return rand_sample;
             }
         }
