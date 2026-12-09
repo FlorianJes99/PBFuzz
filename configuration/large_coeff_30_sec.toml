@@ -1,21 +1,19 @@
 # Intended use:
-
+# 
 # fuzzer_orchestrator \
 #   -t <amount minutes> \
 #   --thread-count <amount threads> \
 #   --log warn \
 #   --timeout-solver-secs 30 \
-#   --settings-file /app/configuration/large_coeff_30_s.toml \
+#   --settings-file /app/configuration/large_coeff_30_sec.toml \
 #   --solver-configs /app/solver_configs/exact.toml /app/solver_configs/hitpbo.toml  /app/solver_configs/roundingsat.toml /app/solver_configs/sat4j.toml /app/solver_configs/naps.toml /app/solver_configs/scip.toml
-
-
-# GeneratorSettings - configuration for all fuzzer properties
 
 # Type of grammar to generate: "PBS" (pseudo boolean solving) or "PBO" (pseudo boolean optimization)
 # Default is "PBO"
 grammar_kind = "PBO"
 
-max_value_range = 9223372036854775808
+# Specifies the largest possible range of values for the degree
+max_value_range = 9_223_372_036_854_775_807
 
 [random]
  # Maximum number of distinct variables used in the grammar
@@ -26,18 +24,19 @@ max_vars = 80
 amount_lits_min_term = 15
 coeff_lower = -2147483648
 coeff_upper = 2147483647
+# "Uniform" or "Normal"
 coeff_distr = "Uniform"
 
 # --- Cancel Condition ---
-#   "CountUnsat"       - stop after a total number of unsatisfying assignments
-#   "CountConstraints" - stop after a fixed number of constraints
+#   "CountUnsat"       — stop after a total number of unsatisfying assignments
+#   "CountConstraints" — stop after a fixed number of constraints
 [random.cancel_condition]
 CountConstraints = { max_constraints = 100 }
 
 [random.builders_config.three_literal]
 weight = 6
-coeff_lower = -2147483648
-coeff_upper = 2147483647
+coeff_lower = -5
+coeff_upper = 5
 degree_lower = 0.38
 degree_upper = 0.52
 
@@ -52,8 +51,8 @@ weight = 1
 amount_lits = 15
 coeff_lower = -2147483648
 coeff_upper = 2147483647
-degree_lower = 0.38
-degree_upper = 0.52
+degree_lower = 0.34
+degree_upper = 0.48
 
 [random.builders_config.exactly_one]
 weight = 1
@@ -72,9 +71,10 @@ max_vars = 80
 
 [from_solution.objective_settings]
 # How many literals are sampled for the optimization (minimization) term
-amount_lits_min_term = 30
+amount_lits_min_term = 20
 coeff_lower = -2147483648
 coeff_upper = 2147483647
+# "Uniform" or "Normal"
 coeff_distr = "Uniform"
 
 [from_solution.cancel_condition]
