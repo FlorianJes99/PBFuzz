@@ -251,7 +251,7 @@ impl ParsedStatus {
 struct ScannedResult {
     status: Option<StatusKind>,
     solution: HashSet<LiteralIdent>,
-    objective: Option<i32>,
+    objective: Option<i128>,
     conflicts: Option<u32>,
 }
 
@@ -279,7 +279,7 @@ impl Display for StatusKind {
 pub enum StatusLine {
     Status(StatusKind),
     Solution(Result<HashSet<LiteralIdent>, OutputParsingError>),
-    Objective(Result<i32, OutputParsingError>),
+    Objective(Result<i128, OutputParsingError>),
     Conflicts(u32),
     Ignored,
 }

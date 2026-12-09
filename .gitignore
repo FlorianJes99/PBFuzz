@@ -12,6 +12,7 @@ profiles/
 coverage_report/
 snapshots/
 good_settings/
+presentation/
 
 # cargo flamegraph ignores
 flamegraph.svg

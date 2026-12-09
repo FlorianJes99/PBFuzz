@@ -5,3 +5,4 @@
 # limits/time = 6
 display/verblevel = 0
 display/freq = -1
+reading/opbreader/maxintsize = -1

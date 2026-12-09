@@ -45,23 +45,27 @@ impl CsvRecordsSingleIteration {
         &self,
         iteration: u32,
         duration_iteration_ms: f32,
+        solving_time_discrepancy: bool,
         writers: &mut OrchestratorCsvWriters,
     ) -> Result<(), csv::Error> {
         for cr in &self.records {
             let r = cr.create_iteration_record(iteration);
             writers.solver_writer.serialize(r)?;
         }
-        let r = self
-            .work_record
-            .crete_iteration_record(iteration, duration_iteration_ms);
+        let r = self.work_record.create_iteration_record(
+            iteration,
+            duration_iteration_ms,
+            solving_time_discrepancy,
+        );
         writers.work_writer.serialize(r)
     }
 }
 
 pub struct SolverRecord {
     pub solver_name: String,
-    pub solver_status: &'static str,
-    pub found_optimum: Option<i32>,
+    pub solver_status: Option<&'static str>,
+    pub failure_type: Option<&'static str>,
+    pub found_optimum: Option<i128>,
     pub model_verified: Option<bool>,
     pub proof_verified: Option<bool>,
     pub term_signal: Option<i32>,
@@ -77,6 +81,7 @@ impl SolverRecord {
             iteration,
             solver_name: self.solver_name.clone(),
             solver_status: self.solver_status,
+            failure_type: self.failure_type,
             found_optimum: self.found_optimum,
             model_verified: self.model_verified,
             proof_verified: self.proof_verified,
@@ -90,13 +95,14 @@ impl SolverRecord {
 
     pub fn create_not_parseable_run(
         solver_name: String,
-        solver_status: &'static str,
+        failure_type: &'static str,
         term_signal: Option<i32>,
         problem_solving_duration_ms: Option<f32>,
     ) -> Self {
         Self {
             solver_name,
-            solver_status,
+            solver_status: None,
+            failure_type: Some(failure_type),
             term_signal,
             problem_solving_duration_ms,
             found_optimum: None,
@@ -137,10 +143,11 @@ impl WorkRecord {
         }
     }
 
-    pub fn crete_iteration_record(
+    fn create_iteration_record(
         &self,
         iteration: u32,
         duration_iteration_ms: f32,
+        solving_time_discrepancy: bool,
     ) -> IterationWorkRecord {
         IterationWorkRecord {
             iteration,
@@ -151,6 +158,7 @@ impl WorkRecord {
             had_errors: self.had_errors,
             duration_iteration_ms,
             result: self.result.clone(),
+            solving_time_discrepancy,
         }
     }
 }
@@ -162,6 +170,7 @@ pub struct IterationWorkRecord {
     generation_method: String,
     with_option_fuzzing: bool,
     had_errors: bool,
+    solving_time_discrepancy: bool,
     problem_generation_ms: f32,
     duration_iteration_ms: f32,
     result: String,
@@ -171,8 +180,9 @@ pub struct IterationWorkRecord {
 pub struct IterationSolverRecord {
     iteration: u32,
     solver_name: String,
-    solver_status: &'static str,
-    found_optimum: Option<i32>,
+    solver_status: Option<&'static str>,
+    failure_type: Option<&'static str>,
+    found_optimum: Option<i128>,
     model_verified: Option<bool>,
     proof_verified: Option<bool>,
     term_signal: Option<i32>,

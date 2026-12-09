@@ -1,9 +1,9 @@
 use crate::orchestrator::{
-    evaluation::common::{BugReason, ObjectiveInfo, wrap_objective},
+    evaluation::common::{FailureReason, ObjectiveInfo, wrap_objective},
     parsing::parser::{ParsedStatus, ParserRun},
 };
 
-pub fn compare_status<'a>(runs: &[&'a ParserRun]) -> Vec<(&'a ParserRun, BugReason)> {
+pub fn compare_status<'a>(runs: &[&'a ParserRun]) -> Vec<(&'a ParserRun, FailureReason)> {
     if runs.len() <= 1 {
         // We need at least two finished solvers in order to compare them
         return vec![];
@@ -26,20 +26,20 @@ pub fn compare_status<'a>(runs: &[&'a ParserRun]) -> Vec<(&'a ParserRun, BugReas
             ParsedStatus::Unsat { .. } if any_sat => {
                 comparison_failures.push((
                     *run,
-                    BugReason::WrongUnsat {
+                    FailureReason::WrongUnsat {
                         solver_name: run.record.name.to_string(),
                     },
                 ));
             }
             ParsedStatus::Unknown { .. } if any_decided => comparison_failures.push((
                 *run,
-                BugReason::UnknownWhileDecidable {
+                FailureReason::UnknownWhileDecidable {
                     solver_name: run.record.name.to_string(),
                 },
             )),
             ParsedStatus::Sat { .. } if any_optimum => comparison_failures.push((
                 *run,
-                BugReason::SatButExpectedOptimum {
+                FailureReason::SatButExpectedOptimum {
                     solver_name: run.record.name.to_string(),
                 },
             )),
@@ -53,7 +53,7 @@ pub fn compare_status<'a>(runs: &[&'a ParserRun]) -> Vec<(&'a ParserRun, BugReas
         {
             comparison_failures.push((
                 *run,
-                BugReason::DifferentObjectives {
+                FailureReason::DifferentObjectives {
                     claimed: r_obj,
                     better: best_obj,
                 },

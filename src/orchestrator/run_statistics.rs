@@ -1,5 +1,5 @@
 use crate::fuzzer::helpers::OFFSET;
-use std::{collections::HashMap, fmt::Display, time::Duration};
+use std::{fmt::Display, time::Duration};
 
 use serde::Serialize;
 
@@ -16,7 +16,7 @@ pub struct RunStatistics {
     errors: u32,
     timeouts: u32,
     large_solving_difference: u32,
-    stats_per_solver: HashMap<String, SolverStats>,
+    stats_per_solver: Vec<(String, SolverStats)>,
 }
 
 #[derive(Serialize, Default)]
@@ -72,6 +72,19 @@ impl Failures {
             + unknown
             + other
     }
+
+    pub fn count(&self, kind: &FailureKind) -> u32 {
+        match kind {
+            FailureKind::Crash => self.crash,
+            FailureKind::InvalidProof => self.proof_invalid,
+            FailureKind::WrongUnsat => self.wrong_unsat,
+            FailureKind::WrongSat => self.wrong_sat,
+            FailureKind::WrongOptimum => self.wrong_optimum,
+            FailureKind::InvalidModel => self.invalid_model,
+            FailureKind::Unknown => self.unknown,
+            FailureKind::Other => self.other,
+        }
+    }
 }
 
 pub enum SolverStateAfterIteration {
@@ -91,6 +104,32 @@ pub enum FailureKind {
     Other,
 }
 
+impl FailureKind {
+    pub fn short_str(&self) -> &'static str {
+        match self {
+            FailureKind::Crash => "crash",
+            FailureKind::InvalidProof => "proof invalid",
+            FailureKind::WrongUnsat => "UNSAT invalid",
+            FailureKind::WrongSat => "SAT invalid",
+            FailureKind::WrongOptimum => "optimum invalid",
+            FailureKind::InvalidModel => "solution invalid",
+            FailureKind::Unknown => "unknown",
+            FailureKind::Other => "other",
+        }
+    }
+
+    pub const ALL: [FailureKind; 8] = [
+        FailureKind::Crash,
+        FailureKind::InvalidProof,
+        FailureKind::WrongUnsat,
+        FailureKind::WrongSat,
+        FailureKind::WrongOptimum,
+        FailureKind::InvalidModel,
+        FailureKind::Unknown,
+        FailureKind::Other,
+    ];
+}
+
 pub enum SingleRunStats {
     Successfull(SingleRunRecord),
     Error,
@@ -101,7 +140,6 @@ pub enum SimpleResult {
     Optimum,
     Unsat,
     Timeout,
-    Errors(u32),
     Unknown,
     Other,
 }
@@ -133,7 +171,11 @@ impl SingleRunRecord {
 }
 
 impl RunStatistics {
-    pub fn new() -> Self {
+    pub fn new(solvers: Vec<String>) -> Self {
+        let stats = solvers
+            .into_iter()
+            .map(|s| (s, SolverStats::default()))
+            .collect();
         Self {
             amount_runs: 0,
             amount_sat: 0,
@@ -144,7 +186,7 @@ impl RunStatistics {
             errors: 0,
             timeouts: 0,
             large_solving_difference: 0,
-            stats_per_solver: HashMap::new(),
+            stats_per_solver: stats,
         }
     }
 
@@ -164,9 +206,6 @@ impl RunStatistics {
                     SimpleResult::Unknown => self.amount_unknown += 1,
                     SimpleResult::Timeout => self.timeouts += 1,
                     SimpleResult::Optimum => self.amount_sat += 1,
-                    SimpleResult::Errors(n) => {
-                        self.errors += n;
-                    }
                     SimpleResult::Other => self.amount_unknown += 1,
                 }
                 for c in conflicts {
@@ -177,13 +216,19 @@ impl RunStatistics {
                     self.large_solving_difference += 1;
                 }
                 for (name, state) in solver_states {
-                    let solver_stat = self.stats_per_solver.entry(name).or_default();
-                    match state {
-                        SolverStateAfterIteration::Failure(failure_type) => {
-                            solver_stat.failures.add_failure(failure_type)
+                    if let Some(solver_stats) = self
+                        .stats_per_solver
+                        .iter_mut()
+                        .find(|(n, _)| n == &name)
+                        .map(|(_, s)| s)
+                    {
+                        match state {
+                            SolverStateAfterIteration::Failure(failure_type) => {
+                                solver_stats.failures.add_failure(failure_type)
+                            }
+                            SolverStateAfterIteration::Timeout => solver_stats.timeouts += 1,
+                            SolverStateAfterIteration::Expected => solver_stats.expected += 1,
                         }
-                        SolverStateAfterIteration::Timeout => solver_stat.timeouts += 1,
-                        SolverStateAfterIteration::Expected => solver_stat.expected += 1,
                     }
                 }
             }
@@ -193,7 +238,7 @@ impl RunStatistics {
     }
 
     pub fn get_solver_stats(&self) -> impl Iterator<Item = (&String, &SolverStats)> {
-        self.stats_per_solver.iter()
+        self.stats_per_solver.iter().map(|(n, s)| (n, s))
     }
 
     fn percentage_sat(&self) -> f32 {

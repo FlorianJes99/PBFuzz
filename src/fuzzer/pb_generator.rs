@@ -1,6 +1,8 @@
+use crate::fuzzer::domain::Literal;
 use crate::fuzzer::generation::constraint_errors::ConstraintGenerationError;
 use crate::fuzzer::generation::from_solution_generator::FromSolutionGenerator;
-use crate::fuzzer::pb_settings::GenerationMethodWithSettings;
+use crate::fuzzer::helpers::FuzzRng;
+use crate::fuzzer::pb_settings::{GenerationMethodWithSettings, SampleDistribution};
 use crate::fuzzer::{
     app_info::MetaData,
     constraints::constraint::Constraint,
@@ -17,7 +19,7 @@ use log::info;
 use std::time::Instant;
 use thiserror::Error;
 
-use rand::{SeedableRng, rngs::StdRng, seq::IndexedRandom};
+use rand::{SeedableRng, seq::IndexedRandom};
 
 pub struct PBGenerator {
     seed: u64,
@@ -27,8 +29,11 @@ pub struct PBGenerator {
 
 impl PBGenerator {
     fn new(seed: u64, settings: PbSetting) -> Self {
-        let literal_sampler =
-            LiteralSampler::new(StdRng::seed_from_u64(seed), settings.get_max_vars());
+        let literal_sampler = LiteralSampler::new(
+            FuzzRng::seed_from_u64(seed),
+            settings.get_max_vars(),
+            settings.get_max_value_range(),
+        );
         Self {
             seed,
             literal_sampler,
@@ -107,8 +112,8 @@ impl PBGenerator {
                             obj.get_literals()
                                 .iter()
                                 .filter(|l| solution.contains(&l.literal_id))
-                                .map(|l| l.coeff)
-                                .sum::<i32>()
+                                .map(|l| l.coeff as i128)
+                                .sum::<i128>()
                                 .into()
                         });
                         Ok(PBGrammar::new(
@@ -182,20 +187,63 @@ impl PBGenerator {
     }
 
     fn generate_min_function(&mut self, possible_vars: &[LiteralIdent]) -> Objective {
-        let literals_min_objective = self
+        let obj_settings = self
             .settings
             .get_generator_settings()
-            .get_literals_min_objective();
-        let literals = possible_vars
+            .get_objective_settings();
+        let (start_val, end_val) = obj_settings.coeff_bounds.get_bounds();
+        let mean = (start_val as f64 + end_val as f64) / 2.0;
+        let std_dev = (end_val as f64 - start_val as f64) / 6.0;
+        let mut literals = possible_vars
             .sample(
                 &mut self.literal_sampler.rand,
-                literals_min_objective as usize,
+                obj_settings.amount_lits_min_term as usize,
             )
             .sorted()
-            .map(|id| id.to_literal(self.literal_sampler.sample_without_zero_from_range(-3, 3)))
+            .map(|id| {
+                let coeff = match obj_settings.coeff_distr {
+                    SampleDistribution::Uniform => self
+                        .literal_sampler
+                        .sample_without_zero_from_range(start_val, end_val),
+                    SampleDistribution::Normal => self
+                        .literal_sampler
+                        .sample_normal_clamped_without_zero(start_val, end_val, mean, std_dev),
+                };
+                id.to_literal(coeff)
+            })
             .collect();
+        if let Some(max_value_range) = self.settings.get_max_value_range() {
+            literals = clamp_to_range(literals, max_value_range);
+        }
         Objective::new(literals)
     }
+}
+
+fn clamp_to_range(mut lits: Vec<Literal>, max_value_range: u128) -> Vec<Literal> {
+    debug_assert!(
+        max_value_range > lits.len() as u128,
+        "range {max_value_range} < {} literals",
+        lits.len() as u128
+    );
+    let range: u128 = lits
+        .iter()
+        .map(|l| i128::from(l.coeff).unsigned_abs())
+        .sum();
+    if max_value_range >= range {
+        return lits;
+    }
+    let n = lits.len() as u128;
+    let spare_in = range - n;
+    let spare_out = max_value_range - n;
+
+    for l in lits.iter_mut() {
+        let c = i128::from(l.coeff);
+        debug_assert!(c != 0, "input coefficients must be non-zero");
+        let mag = 1 + (c.unsigned_abs() - 1) * spare_out / spare_in;
+        let scaled = if c < 0 { -(mag as i128) } else { mag as i128 };
+        l.coeff = scaled.try_into().expect("|scaled| <= |c|, so it fits");
+    }
+    lits
 }
 
 fn distinct_literal_ids(constraints: &[Box<dyn Constraint>]) -> Vec<LiteralIdent> {

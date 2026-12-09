@@ -17,12 +17,12 @@ use std::fmt::Display;
 pub trait Constraint: Display + Send {
     fn literals(&self) -> &[Literal];
     fn comparison(&self) -> &Comparison;
-    fn degree(&self) -> i64;
+    fn degree(&self) -> i128;
     fn kind(&self) -> ConstraintKind;
 
     /// Checks if a value satisfies the degree of the constraint
     /// this depends on the comparison operator of the constraint.
-    fn satisfied(&self, value: i64) -> bool {
+    fn satisfied(&self, value: i128) -> bool {
         match self.comparison() {
             Comparison::GrEqual => value >= self.degree(),
             Comparison::Equal => value == self.degree(),
@@ -37,8 +37,8 @@ pub trait Constraint: Display + Send {
             .literals()
             .iter()
             .filter(|a| true_vars.contains(&a.literal_id))
-            .map(|a| a.coeff as i64)
-            .sum::<i64>();
+            .map(|a| i128::from(a.coeff))
+            .sum::<i128>();
         if self.satisfied(eval) {
             Ok(())
         } else {
@@ -58,8 +58,8 @@ pub trait Constraint: Display + Send {
             .literals()
             .iter()
             .filter(|literal| literal.coeff > 0)
-            .map(|literal| Into::<i64>::into(literal.coeff))
-            .sum::<i64>();
+            .map(|literal| i128::from(literal.coeff))
+            .sum::<i128>();
 
         if self.satisfied(lhs) {
             Ok(())

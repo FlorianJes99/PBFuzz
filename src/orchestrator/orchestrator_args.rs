@@ -2,6 +2,8 @@ use clap::Parser;
 use serde::Serialize;
 use std::path::PathBuf;
 
+use crate::fuzzer::fuzzer_args::GenerationMethodCli;
+
 /// Arguments that can be passed to the orchestration pipeline for testing multiple solvers against
 /// their outputs.
 /// IMPORTANT: if both settings file and parameters are provided, then parameters will override
@@ -39,6 +41,15 @@ pub struct OrchestratorArgs {
     /// used for the next run.
     #[arg(long)]
     pub(crate) settings_file: PathBuf,
+
+    /// Master seed to make everything in a long run reproducible
+    ///
+    /// If no seed is given, a random master seed is sampled.
+    #[arg(short, long)]
+    pub(crate) seed: Option<u64>,
+
+    #[arg(long)]
+    pub(crate) generation_method: Option<GenerationMethodCli>,
 
     /// Specify the config file in toml format for all solvers used in this run.
     /// The first specified solver works as the ground truth when used in comparison to others.

@@ -1,14 +1,14 @@
-use crate::{fuzzer::app_info::MetaData, orchestrator::run_statistics::SolverStats};
-use std::{collections::HashMap, fmt::Display, time::Duration};
+use std::time::Duration;
 
+use crate::{
+    fuzzer::app_info::MetaData,
+    orchestrator::run_statistics::{FailureKind, SolverStats},
+};
+
+use comfy_table::{Cell, CellAlignment, Color, Table};
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
-use log::warn;
 
 use crate::fuzzer::helpers::get_hms_parts;
-
-const NAME_W: usize = 20;
-const COL_W: usize = 10;
-const TABLE_W: usize = NAME_W + 2 * COL_W;
 
 pub struct Dashboard {
     _mp: MultiProgress,
@@ -16,8 +16,7 @@ pub struct Dashboard {
     status_pb: ProgressBar,
     iterations_pb: ProgressBar,
     sat_unsat_pb: ProgressBar,
-    solvers_pb: HashMap<String, ProgressBar>,
-    total_pb: ProgressBar,
+    solver_table_pb: ProgressBar,
 }
 
 pub struct IterationInfo {
@@ -29,8 +28,38 @@ pub struct IterationInfo {
     pub average_conflicts: f32,
 }
 
+pub enum WorkerState {
+    Running { worker_count: u8 },
+    Interrupted { worker_count: u8 },
+    Done,
+}
+
+impl WorkerState {
+    pub fn new(worker_count: u8, is_interrupted: bool) -> Self {
+        if worker_count == 0 {
+            Self::Done
+        } else if is_interrupted {
+            Self::Interrupted { worker_count }
+        } else {
+            Self::Running { worker_count }
+        }
+    }
+
+    fn get_message(&self) -> String {
+        match self {
+            WorkerState::Interrupted { worker_count } => format!(
+                "User interrupted! Terminating gracefully... ({worker_count} Workers still active)"
+            ),
+            WorkerState::Running { worker_count } => {
+                format!("Fuzzing ({worker_count} workers)")
+            }
+            WorkerState::Done => "Workers done, processing results!".to_string(),
+        }
+    }
+}
+
 impl Dashboard {
-    pub fn new(mp: MultiProgress, meta_data: MetaData, solver_names: &[&str]) -> Self {
+    pub fn new(mp: MultiProgress, meta_data: MetaData, master_seed: u64) -> Self {
         let create_pb = |templ: &str| {
             let pb = mp.add(ProgressBar::new_spinner());
             pb.set_style(ProgressStyle::with_template(templ).expect("invalid template provided"));
@@ -38,33 +67,21 @@ impl Dashboard {
         };
         let mut seps = vec![];
         let program_info_pb = create_pb("{msg:.red}");
-        program_info_pb.finish_with_message(format!("PBFuzz - {}", meta_data));
+        program_info_pb
+            .finish_with_message(format!("PBFuzz - {} | Seed: {master_seed}", meta_data));
         seps.push(program_info_pb);
         let status_pb = create_pb("{msg:.green}");
         let iterations_pb = create_pb("{msg}");
         let sat_unsat_pb = create_pb("{msg}");
         seps.push(create_empty_line(&mp));
-        let solver_header = create_pb("{msg}");
-        solver_header.finish_with_message(create_column("solver", "failures", "timeouts"));
-        let sep = create_pb("{msg}");
-        sep.finish_with_message("-".repeat(TABLE_W));
-        seps.push(sep);
-        let solvers_pb = solver_names
-            .iter()
-            .map(|s| (s.to_string(), create_pb("{msg}")))
-            .collect();
-        let sep = create_pb("{msg}");
-        sep.finish_with_message("-".repeat(TABLE_W));
-        seps.push(sep);
-        let total_pb = create_pb("{msg:.bold}");
+        let solver_table_pb = create_pb("{msg}");
         Self {
             _mp: mp,
             _seperators: seps,
             iterations_pb,
             sat_unsat_pb,
             status_pb,
-            solvers_pb,
-            total_pb,
+            solver_table_pb,
         }
     }
 
@@ -72,8 +89,7 @@ impl Dashboard {
         &self,
         elapsed: &Duration,
         iterations: &IterationInfo,
-        workers_active: u8,
-        user_interrupted: bool,
+        state: &WorkerState,
         solver_stats: impl Iterator<Item = (&'a String, &'a SolverStats)>,
     ) {
         let Dashboard {
@@ -82,20 +98,10 @@ impl Dashboard {
             status_pb,
             iterations_pb,
             sat_unsat_pb,
-            solvers_pb,
-            total_pb,
+            solver_table_pb,
         } = self;
-        let state = if user_interrupted {
-            format!(
-                "User interrupted! Terminating gracefully... ({workers_active} Workers stil active)"
-            )
-        } else if workers_active > 0 {
-            format!("Fuzzing ({workers_active} workers)")
-        } else {
-            "Workers done, processing results!".to_string()
-        };
         let (h, m, s) = get_hms_parts(elapsed);
-        status_pb.set_message(format!("[{h:02}:{m:02}:{s:02}] {state}"));
+        status_pb.set_message(format!("[{h:02}:{m:02}:{s:02}] {}", state.get_message()));
         let total = iterations.total;
         let throughput = total as f64 / elapsed.as_secs_f64().max(0.001);
         let pct = |n: u32| {
@@ -123,24 +129,8 @@ impl Dashboard {
             "SAT: {}   UNSAT: {}   ({:.2}% SAT)   Average conflicts: {:.2}",
             sat, unsat, sat_percentage, iterations.average_conflicts
         ));
-
-        let (mut failures_total, mut timeouts_total) = (0u32, 0u32);
-        for (name, stats) in solver_stats {
-            let SolverStats {
-                expected: _,
-                timeouts,
-                failures,
-            } = stats;
-            failures_total += failures.total_failures();
-            timeouts_total += timeouts;
-            match solvers_pb.get(name) {
-                Some(pb) => {
-                    pb.set_message(create_column(name, failures.total_failures(), timeouts))
-                }
-                None => warn!("Tried to update non existing solver: {name}"),
-            }
-        }
-        total_pb.set_message(create_column("total", failures_total, timeouts_total));
+        let solver_table = create_failure_table(solver_stats);
+        solver_table_pb.set_message(solver_table.to_string());
     }
 
     pub fn finish(&self, elapsed: &Duration) {
@@ -150,18 +140,49 @@ impl Dashboard {
             iterations_pb,
             sat_unsat_pb,
             status_pb,
-            solvers_pb,
-            total_pb,
+            solver_table_pb,
         } = self;
-        total_pb.finish();
+        solver_table_pb.finish();
         let (h, m, s) = get_hms_parts(elapsed);
         status_pb.finish_with_message(format!("{h:02}:{m:02}:{s:02} | Done!"));
         iterations_pb.finish();
         sat_unsat_pb.finish();
-        for pb in solvers_pb.values() {
-            pb.finish();
-        }
     }
+}
+
+const COL_COUNT: usize = 10;
+pub fn create_failure_table<'a>(
+    stats_per_solver: impl Iterator<Item = (&'a String, &'a SolverStats)>,
+) -> Table {
+    let mut table = Table::new();
+    let failure_kinds = FailureKind::ALL;
+    let mut header = Vec::with_capacity(COL_COUNT);
+    header.push("solver");
+    header.push("timeouts");
+    for fk in &failure_kinds {
+        header.push(fk.short_str());
+    }
+    table.set_header(header);
+    for (solver, stats) in stats_per_solver {
+        let mut row = Vec::with_capacity(COL_COUNT);
+        row.push(Cell::new(solver));
+        let mut cell = Cell::new(stats.timeouts).set_alignment(CellAlignment::Right);
+        if stats.timeouts > 0 {
+            cell = cell.fg(Color::DarkYellow);
+        };
+        row.push(cell);
+        let failures = &stats.failures;
+        for kind in &failure_kinds {
+            let count = failures.count(kind);
+            let mut cell = Cell::new(count).set_alignment(CellAlignment::Right);
+            if count > 0 {
+                cell = cell.fg(Color::Red);
+            }
+            row.push(cell);
+        }
+        table.add_row(row);
+    }
+    table
 }
 
 fn create_empty_line(mp: &MultiProgress) -> ProgressBar {
@@ -169,8 +190,4 @@ fn create_empty_line(mp: &MultiProgress) -> ProgressBar {
     pb.set_style(ProgressStyle::with_template("{msg}").expect("invalid template provided"));
     pb.finish_with_message(" ");
     pb
-}
-
-fn create_column(solver_name: &str, failures: impl Display, timeouts: impl Display) -> String {
-    format!("{:<20}{:>10}{:>10}", solver_name, failures, timeouts)
 }

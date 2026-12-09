@@ -10,11 +10,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-use log::{error, warn};
+use log::{error, info};
 use serde::Serialize;
 use thiserror::Error;
 
-use crate::orchestrator::solving::solver_config::{OptionalArgs, SolverConfig};
+use crate::{
+    fuzzer::helpers::FuzzRng,
+    orchestrator::solving::solver_config::{OptionalArgs, SolverConfig},
+};
 
 enum ProofArg {
     Joined(String),
@@ -122,7 +125,7 @@ impl SolverData {
                 (SolverState::Terminated, stdout, stderr, signal)
             }
             Err(e) => {
-                warn!("Terminating solver {}... - {}", self.get_name(), e);
+                info!("Terminating solver {}... - {}", self.get_name(), e);
                 child.kill()?;
                 let _ = child.wait(); // reap
                 (SolverState::Timeout, vec![], vec![], None)
@@ -162,6 +165,7 @@ impl SolverData {
         file_path: &Path,
         proof_file: &Path,
         with_option_fuzzing: bool,
+        rng: &mut FuzzRng,
     ) -> Result<SolverRun, SolverExecutionFailed> {
         let mut command = Command::new(self.binary.as_os_str());
         for arg in &self.args {
@@ -175,7 +179,6 @@ impl SolverData {
         }
 
         if with_option_fuzzing && !self.optional_args.is_empty() {
-            let rng = &mut rand::rng();
             for arg in &self.optional_args.sample(3, rng) {
                 // TODO: what to do if arg look like this `--myarg 10`
                 // Command structure wants every space seperated input as seperarate arg
@@ -262,7 +265,7 @@ pub enum SolverState {
     Timeout,
 }
 
-fn add_profiling_to_command(command: &mut Command, prof_file_name: &impl Display) {
+fn _add_profiling_to_command(command: &mut Command, prof_file_name: &impl Display) {
     if PathBuf::from("profiles/").exists().not() {
         panic!("Folder `Profiles` needs to exist!")
     }

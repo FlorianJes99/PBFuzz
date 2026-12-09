@@ -16,7 +16,7 @@ use crate::fuzzer::domain::Literal;
 pub struct CardinalityConstraint {
     literals: Vec<Literal>,
     comparison: Comparison,
-    degree: i64,
+    degree: i128,
     // Lazy init this when first needed, can be expensive to compute
     amount_unsat: OnceCell<u128>,
 }
@@ -24,7 +24,7 @@ impl CardinalityConstraint {
     pub fn new(
         literals: Vec<Literal>,
         comparison: Comparison,
-        degree: i64,
+        degree: i128,
     ) -> Result<Self, InvalidConstraintConstruction> {
         if literals.is_empty() {
             return Err(InvalidConstraintConstruction::create_empty_literal(
@@ -57,10 +57,10 @@ impl CardinalityConstraint {
         Ok(c)
     }
 
-    fn lowest_rhs_assignment(&self) -> i32 {
+    fn lowest_rhs_assignment(&self) -> i128 {
         self.literals()
             .iter()
-            .map(|a| a.coeff)
+            .map(|a| i128::from(a.coeff))
             .filter(|coeff| *coeff < 0)
             .sum()
     }
@@ -75,7 +75,7 @@ impl Constraint for CardinalityConstraint {
         &self.comparison
     }
 
-    fn degree(&self) -> i64 {
+    fn degree(&self) -> i128 {
         self.degree
     }
 
@@ -88,7 +88,7 @@ impl CostraintWithUnsatAssignments for CardinalityConstraint {
     //TODO: this is not correct anymore, because coeffs can be -1 as well now
     fn amount_unsat_assignments(&self) -> u128 {
         *self.amount_unsat.get_or_init(|| {
-            let max_combinations_to_set_true = self.degree() - self.lowest_rhs_assignment() as i64;
+            let max_combinations_to_set_true = self.degree() - self.lowest_rhs_assignment();
             let amount_vars = self.literals().len() as u64;
 
             (0..max_combinations_to_set_true as u64)

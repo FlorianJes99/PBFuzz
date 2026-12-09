@@ -1,17 +1,25 @@
+use crate::fuzzer::pb_settings::{CoeffBounds, DegreeBounds};
+
 #[derive(Debug, Clone, Copy)]
 pub struct CoeffRange {
     /// Minimal value a coefficient can have
-    lower: i32,
+    lower: i64,
     /// Maximum value a coefficient can have
-    upper: i32,
+    upper: i64,
+}
+
+impl From<CoeffBounds> for CoeffRange {
+    fn from(value: CoeffBounds) -> Self {
+        CoeffRange::new(value.get_lower(), value.get_upper())
+    }
 }
 
 impl CoeffRange {
-    pub fn new(lower: i32, upper: i32) -> Self {
+    fn new(lower: i64, upper: i64) -> Self {
         Self { lower, upper }
     }
 
-    pub fn get_bounds(&self) -> (i32, i32) {
+    pub fn get_bounds(&self) -> (i64, i64) {
         (self.lower, self.upper)
     }
 }
@@ -37,5 +45,11 @@ impl DegreeRatio {
 
     pub fn get_bounds(&self) -> (f64, f64) {
         (self.lower, self.upper)
+    }
+}
+
+impl From<DegreeBounds> for DegreeRatio {
+    fn from(value: DegreeBounds) -> Self {
+        DegreeRatio::new(value.get_lower(), value.get_upper())
     }
 }

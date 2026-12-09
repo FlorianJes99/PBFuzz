@@ -7,8 +7,8 @@ use crate::fuzzer::{constraints::constraint::ConstraintKind, domain::Comparison}
     "Constraint violated: evaluated {evaluated}, expected {comp} {expected}\nConstraint: {constr_str}"
 )]
 pub struct ConstraintViolation {
-    pub evaluated: i64,
-    pub expected: i64,
+    pub evaluated: i128,
+    pub expected: i128,
     pub comp: Comparison,
     pub constr_str: String,
 }

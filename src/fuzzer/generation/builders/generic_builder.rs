@@ -1,5 +1,6 @@
 use crate::fuzzer::constraints::constraint::Constraint;
 use crate::fuzzer::domain::SolutionModel;
+use crate::fuzzer::generation::builders::degree_range::clamp_coeffs;
 use crate::fuzzer::generation::constraint_errors::ConstraintGenerationError;
 use crate::fuzzer::pb_settings::GenericConfig;
 use crate::fuzzer::{
@@ -23,8 +24,8 @@ impl From<GenericConfig> for GenericSettings {
     fn from(value: GenericConfig) -> Self {
         Self {
             amount_lits: value.amount_lits,
-            coeff_range: CoeffRange::new(value.coeff_lower, value.coeff_upper),
-            degree_ratio: DegreeRatio::new(value.degree_lower, value.degree_upper),
+            coeff_range: value.coeff_bounds.into(),
+            degree_ratio: value.degree_bounds.into(),
         }
     }
 }
@@ -39,7 +40,7 @@ impl From<GenericConfig> for GenericFromSolutionSettings {
     fn from(value: GenericConfig) -> Self {
         Self {
             amount_lits: value.amount_lits,
-            coeff_range: CoeffRange::new(value.coeff_lower, value.coeff_upper),
+            coeff_range: value.coeff_bounds.into(),
         }
     }
 }
@@ -50,14 +51,18 @@ pub fn generate_generic(
 ) -> Result<ArbitraryLengthConstraint, ConstraintGenerationError> {
     let ids = literal_sampler.get_n_ids_sorted(settings.amount_lits)?;
     let (start_val, end_val) = settings.coeff_range.get_bounds();
-    let coeffs: Vec<_> = ids
+    let mut coeffs: Vec<_> = ids
         .iter()
         .map(|_| literal_sampler.sample_without_zero_from_range(start_val, end_val))
         .collect();
+    if let Some(max_range) = literal_sampler.max_range_value {
+        clamp_coeffs(&mut coeffs, max_range)?;
+    }
+
     let (start_range, end_range) = compute_degree_range(&coeffs, settings.degree_ratio);
 
     let comparison = Comparison::GrEqual;
-    let degree = literal_sampler.sample_from_range_inclusive(start_range, end_range);
+    let degree = literal_sampler.sample_degree_from_range_inclusive(start_range, end_range);
     let literals = ids
         .iter()
         .zip(coeffs)
@@ -73,17 +78,25 @@ pub fn create_sat_generic(
 ) -> Result<ArbitraryLengthConstraint, ConstraintGenerationError> {
     let (start_val, end_val) = settings.coeff_range.get_bounds();
     let amount_lits = settings.amount_lits;
-    let lits: Vec<_> = literal_sampler
-        .get_n_ids_sorted(amount_lits)?
+    let ids: Vec<_> = literal_sampler.get_n_ids_sorted(amount_lits)?;
+    let mut coeffs: Vec<_> = ids
         .iter()
-        .map(|id| id.to_literal(literal_sampler.sample_without_zero_from_range(start_val, end_val)))
+        .map(|_| literal_sampler.sample_without_zero_from_range(start_val, end_val))
+        .collect();
+    if let Some(max_range) = literal_sampler.max_range_value {
+        clamp_coeffs(&mut coeffs, max_range)?;
+    }
+    let lits: Vec<_> = ids
+        .iter()
+        .zip(coeffs)
+        .map(|(id, c)| id.to_literal(c))
         .collect();
     let comparison = Comparison::GrEqual;
     let (min_lit, sum_lit) = lits
         .iter()
         .filter(|l| model.contains(&l.literal_id))
-        .map(|l| i64::from(l.coeff))
-        .fold((0, 0), |acc, c| (acc.0.min(c), acc.1 + c));
+        .map(|l| l.coeff.into())
+        .fold((0, 0), |(min, sum), c| (min.min(c), sum + c));
     let degree = min_lit.min(sum_lit);
     let constraint = ArbitraryLengthConstraint::new(lits, comparison, degree);
     assert!(

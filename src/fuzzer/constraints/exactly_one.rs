@@ -11,14 +11,14 @@ use crate::fuzzer::domain::Literal;
 pub struct ExactlyOneConstraint {
     literals: Vec<Literal>,
     comparison: Comparison,
-    degree: i64,
+    degree: i128,
 }
 
 impl ExactlyOneConstraint {
     pub fn new(
         literals: Vec<Literal>,
         comparison: Comparison,
-        degree: i64,
+        degree: i128,
     ) -> Result<Self, InvalidConstraintConstruction> {
         if literals.is_empty() {
             return Err(InvalidConstraintConstruction::create_empty_literal(
@@ -48,7 +48,7 @@ impl Constraint for ExactlyOneConstraint {
         &self.comparison
     }
 
-    fn degree(&self) -> i64 {
+    fn degree(&self) -> i128 {
         self.degree
     }
 
