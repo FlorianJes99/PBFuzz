@@ -34,7 +34,7 @@ RUN git clone https://gitlab.com/nonfiction-software/exact.git . \
 # Scip — installed from .deb file
 ########################################
 FROM debian:${DEBIAN_VERSION}-slim AS fetch-scip
-ARG SCIP_VERSION=10.0.3
+ARG SCIP_VERSION=10.1.0
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/* \
     && curl -fsSL -o /tmp/scip.deb \
@@ -42,6 +42,29 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 RUN apt-get update && apt-get install -y --no-install-recommends /tmp/scip.deb \
     && rm -rf /var/lib/apt/lists/* \
     && echo ${SCIP_VERSION} > /scip.version
+
+########################################
+# SCIP PBSolver — built from source (scipoptsuite), binary only
+########################################
+FROM build-base AS build-pbsolver
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libreadline-dev libmpfr-dev \
+    && rm -rf /var/lib/apt/lists/*
+ARG SCIPOPTSUITE_VERSION=10.1.0
+RUN curl -fsSL -o /tmp/suite.tgz \
+        https://www.scipopt.org/download/release/scipoptsuite-${SCIPOPTSUITE_VERSION}.tgz \
+    && mkdir -p /src/suite && tar -xzf /tmp/suite.tgz -C /src/suite --strip-components=1 \
+    && cd /src/suite \
+    && cmake -S . -B build \
+         -DCMAKE_BUILD_TYPE=Release \
+         -DSHARED=OFF \
+         -DREADLINE=OFF \
+         -DPAPILO=ON \
+         -DZIMPL=OFF -DIPOPT=OFF -DGCG=OFF -DUG=OFF \
+    && cmake --build build --target pbsolver -j"$(nproc)" \
+    && mkdir -p /out \
+    && cp "$(find build -type f -name pbsolver -perm -u+x | head -n1)" /out/pbsolver \
+    && echo ${SCIPOPTSUITE_VERSION} > /out/pbsolver.version
 
 ########################################
 # RoundingSat — pinned commit (currently latest on master at time of pinning)
@@ -134,20 +157,23 @@ COPY --from=build-roundingsat /out/ /opt/solvers/roundingsat/
 COPY --from=build-hitpbo      /out/ /opt/solvers/hitpbo/
 COPY --from=build-naps        /out/ /opt/solvers/naps/
 COPY --from=fetch-sat4j       /out/ /opt/solvers/sat4j/
+COPY --from=build-pbsolver    /out/ /opt/solvers/pbsolver/
 COPY --from=build-fuzzer      /out/ /opt/pbfuzz/
 
 RUN chmod +x /opt/solvers/exact/exact \
              /opt/solvers/roundingsat/roundingsat \
              /opt/solvers/hitpbo/hitpbo \
              /opt/solvers/naps/naps \
+             /opt/solvers/pbsolver/pbsolver \
              /opt/pbfuzz/fuzzer \
              /opt/pbfuzz/fuzzer_orchestrator \
      && ln -s /opt/solvers/exact/exact             /usr/local/bin/exact \
      && ln -s /opt/solvers/roundingsat/roundingsat /usr/local/bin/roundingsat \
      && ln -s /opt/solvers/hitpbo/hitpbo           /usr/local/bin/hitpbo \
      && ln -s /opt/solvers/naps/naps               /usr/local/bin/naps \
-     && ln -s /opt/pbfuzz/fuzzer_orchestrator     /usr/local/bin/fuzzer_orchestrator \
-     && ln -s /opt/pbfuzz/fuzzer                  /usr/local/bin/fuzzer
+     && ln -s /opt/solvers/pbsolver/pbsolver       /usr/local/bin/pbsolver \
+     && ln -s /opt/pbfuzz/fuzzer_orchestrator      /usr/local/bin/fuzzer_orchestrator \
+     && ln -s /opt/pbfuzz/fuzzer                   /usr/local/bin/fuzzer
 
 RUN printf '#!/bin/sh\nexec java -jar /opt/solvers/sat4j/sat4j.jar "$@"\n' \
         > /usr/local/bin/sat4j && chmod +x /usr/local/bin/sat4j

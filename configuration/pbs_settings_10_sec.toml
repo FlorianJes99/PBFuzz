@@ -23,8 +23,12 @@ generation_method = "Random"
  # Maximum number of distinct variables used in the grammar
 max_vars = 90
 
+[random.objective_settings]
 # How many literals are sampled for the optimization (minimization) term
 amount_lits_min_term = 15
+coeff_lower = -3
+coeff_upper = 3
+coeff_distr = "Uniform"
 
 # --- Cancel Condition ---
 #   "CountUnsat"       - stop after a total number of unsatisfying assignments
@@ -68,8 +72,12 @@ amount_pairs = 4
 [from_solution]
 max_vars = 240
 
+[from_solution.objective_settings]
 # How many literals are sampled for the optimization (minimization) term
 amount_lits_min_term = 40
+coeff_lower = -3
+coeff_upper = 3
+coeff_distr = "Uniform"
 
 [from_solution.cancel_condition]
 CountConstraints = { max_constraints = 1000 }

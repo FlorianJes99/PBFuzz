@@ -1,4 +1,4 @@
-binary = "scip"
-args = ["-s", "configuration/scip.set", "-f"] # scip expects -f flag for input file
+binary = "pbsolver"
+args = ["-s", "/app/configuration/scip.set", "-f"] # scip expects -f flag for input file
 name = "scip"
-parser_kind = "Scip"
+parser_kind = "Default"
