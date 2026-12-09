@@ -45,15 +45,18 @@ impl CsvRecordsSingleIteration {
         &self,
         iteration: u32,
         duration_iteration_ms: f32,
+        solving_time_discrepancy: bool,
         writers: &mut OrchestratorCsvWriters,
     ) -> Result<(), csv::Error> {
         for cr in &self.records {
             let r = cr.create_iteration_record(iteration);
             writers.solver_writer.serialize(r)?;
         }
-        let r = self
-            .work_record
-            .crete_iteration_record(iteration, duration_iteration_ms);
+        let r = self.work_record.create_iteration_record(
+            iteration,
+            duration_iteration_ms,
+            solving_time_discrepancy,
+        );
         writers.work_writer.serialize(r)
     }
 }
@@ -140,10 +143,11 @@ impl WorkRecord {
         }
     }
 
-    pub fn crete_iteration_record(
+    fn create_iteration_record(
         &self,
         iteration: u32,
         duration_iteration_ms: f32,
+        solving_time_discrepancy: bool,
     ) -> IterationWorkRecord {
         IterationWorkRecord {
             iteration,
@@ -154,6 +158,7 @@ impl WorkRecord {
             had_errors: self.had_errors,
             duration_iteration_ms,
             result: self.result.clone(),
+            solving_time_discrepancy,
         }
     }
 }
@@ -165,6 +170,7 @@ pub struct IterationWorkRecord {
     generation_method: String,
     with_option_fuzzing: bool,
     had_errors: bool,
+    solving_time_discrepancy: bool,
     problem_generation_ms: f32,
     duration_iteration_ms: f32,
     result: String,

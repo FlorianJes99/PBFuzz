@@ -416,7 +416,6 @@ impl Orchestrator {
 
         match &work_result.payload {
             WorkPayload::Verdict(solver_verdict) => {
-                let mut large_solving_difference = false;
                 let rs = solver_verdict.records.get_records();
                 let (min, max) = rs
                     .iter()
@@ -427,14 +426,7 @@ impl Orchestrator {
                             (f32::min(current_min, x), f32::max(current_max, x))
                         },
                     );
-                if max * 0.01 > min {
-                    info!(
-                        "Large solving time discrepancy!: fastest {}ms, slowest {}ms",
-                        min, max
-                    );
-                    large_solving_difference = true;
-                }
-
+                let large_solving_difference = max * 0.01 > min;
                 let iteration_result = &solver_verdict.outcome;
 
                 let mut files_to_move: Vec<&Path> = vec![];
@@ -470,6 +462,7 @@ impl Orchestrator {
                 let result = solver_verdict.records.serialize(
                     iteration,
                     duration_iteration_ms.as_secs_f32() * 1000.0,
+                    large_solving_difference,
                     csv_writers,
                 );
                 if let Err(err) = result {

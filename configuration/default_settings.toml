@@ -64,8 +64,9 @@ max_vars = 80
 [from_solution.objective_settings]
 # How many literals are sampled for the optimization (minimization) term
 amount_lits_min_term = 30
-coeff_lower = 5
+coeff_lower = -5
 coeff_upper = 5
+# "Uniform" or "Normal"
 coeff_distr = "Uniform"
 
 [from_solution.cancel_condition]
